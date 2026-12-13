@@ -1,20 +1,25 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
+
+// The no-flash script in layout.tsx sets the "dark" class on <html> before
+// first paint; this mirrors it, and toggling updates it in place.
+function subscribe(onChange: () => void) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  return () => observer.disconnect();
+}
 
 export function ThemeToggle() {
-  // Mirror the class the no-flash script already set on <html>.
-  const [dark, setDark] = useState(false);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setDark(document.documentElement.classList.contains("dark"));
-    setMounted(true);
-  }, []);
+  // null during server render and hydration: the theme isn't known yet.
+  const dark = useSyncExternalStore(
+    subscribe,
+    () => document.documentElement.classList.contains("dark"),
+    () => null,
+  );
 
   function toggle() {
     const next = !dark;
-    setDark(next);
     document.documentElement.classList.toggle("dark", next);
     try {
       localStorage.setItem("theme", next ? "dark" : "light");
@@ -30,8 +35,8 @@ export function ThemeToggle() {
       title={dark ? "Switch to light mode" : "Switch to dark mode"}
       className="flex h-9 w-9 items-center justify-center rounded-full border border-hairline bg-canvas text-ink transition-colors hover:bg-surface-soft"
     >
-      {/* Render nothing theme-specific until mounted to avoid hydration mismatch. */}
-      {mounted && (dark ? <SunIcon /> : <MoonIcon />)}
+      {/* Render nothing theme-specific until hydrated to avoid a mismatch. */}
+      {dark !== null && (dark ? <SunIcon /> : <MoonIcon />)}
     </button>
   );
 }

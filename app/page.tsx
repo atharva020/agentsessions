@@ -1,4 +1,7 @@
+import { formatNumber } from "@/lib/format";
+import { MODELS } from "@/lib/models";
 import { listProjectGroups } from "@/lib/sessions";
+import { modelPrices } from "@/lib/usage/pricing";
 import { SpikeMark } from "./components/spike-mark";
 import { SiteNav } from "./components/site-nav";
 import { Dashboard } from "./dashboard";
@@ -19,6 +22,12 @@ function formatRelative(ms: number): string {
 
 export default async function Home() {
   const groups = await listProjectGroups();
+  // Prices for the resume cost estimate: every registry model plus whatever
+  // the sessions actually ran on.
+  const prices = await modelPrices([
+    ...MODELS.flatMap((m) => m.usageIds),
+    ...groups.flatMap((g) => g.sessions.map((s) => s.primaryModel ?? "")),
+  ]);
   const totalSessions = groups.reduce((n, g) => n + g.sessions.length, 0);
   const totalMessages = groups.reduce(
     (n, g) => n + g.sessions.reduce((m, s) => m + s.messageCount, 0),
@@ -39,7 +48,7 @@ export default async function Home() {
           <StatTile label="Projects" value={String(groups.length)} />
           <StatTile
             label="Messages exchanged"
-            value={totalMessages.toLocaleString()}
+            value={formatNumber(totalMessages)}
           />
           <StatTileDark
             label="Most active project"
@@ -52,7 +61,7 @@ export default async function Home() {
           />
         </section>
 
-        <Dashboard groups={groups} />
+        <Dashboard groups={groups} prices={prices} />
       </div>
 
       {/* footer — dark navy, never inverts */}
@@ -62,12 +71,11 @@ export default async function Home() {
             <SpikeMark size={16} className="text-on-dark" />
             <span className="font-display text-[16px]">
               AgentSessions{" "}
-              <span className="text-on-dark-soft">· for Claude Code</span>
+              <span className="text-on-dark-soft">· for coding agents</span>
             </span>
           </div>
           <p className="text-[13px] text-on-dark-soft">
-            Reads <code className="font-mono">~/.claude/projects</code> · nothing
-            leaves your machine
+            Reads local session logs · nothing leaves your machine
           </p>
         </div>
       </footer>

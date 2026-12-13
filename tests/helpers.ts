@@ -1,9 +1,30 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { SessionSummary } from "@/lib/sessions";
+import { claudeRoots, createClaudeAdapter } from "@/lib/agents/claude";
+import { codexHome, createCodexAdapter } from "@/lib/agents/codex";
+import { createOpenclawAdapter, openclawStateDir } from "@/lib/agents/openclaw";
+import { createOpencodeAdapter, opencodeDbPath } from "@/lib/agents/opencode";
+import type { AgentAdapter, AgentId, SessionSummary } from "@/lib/agents";
+import { parseDailyReport, parseSessionReport, type CcusageClient } from "@/lib/usage/ccusage";
 
-export const FIXTURE_HOME = path.resolve(__dirname, "..", "fixtures", "home");
-export const CLAUDE_PROJECTS = path.join(FIXTURE_HOME, ".claude", "projects");
+export const ROOT = path.resolve(__dirname, "..");
+export const FIXTURE_HOME = path.join(ROOT, "fixtures", "home");
+export const FIXTURE_ENV = {};
+
+// Adapters wired to fixtures/home, as if it were the user's home directory.
+export function fixtureAdapters(only?: AgentId[]): AgentAdapter[] {
+  const all: AgentAdapter[] = [
+    createClaudeAdapter(claudeRoots(FIXTURE_ENV, FIXTURE_HOME)),
+    createCodexAdapter(codexHome(FIXTURE_ENV, FIXTURE_HOME)),
+    createOpencodeAdapter(opencodeDbPath(FIXTURE_ENV, FIXTURE_HOME)),
+    createOpenclawAdapter(openclawStateDir(FIXTURE_ENV, FIXTURE_HOME)),
+  ];
+  return only ? all.filter((a) => only.includes(a.id)) : all;
+}
+
+export function readFixture(name: string): unknown {
+  return JSON.parse(readFileSync(path.join(ROOT, "fixtures", "ccusage", name), "utf8"));
+}
 
 // Subset of `ccusage session --json` (v20.1.3) the tests rely on.
 export type CcusageSessionRow = {
@@ -18,8 +39,22 @@ export type CcusageSessionRow = {
 };
 
 export function ccusageSessions(): CcusageSessionRow[] {
-  const file = path.resolve(__dirname, "..", "fixtures", "ccusage", "session.json");
-  return JSON.parse(readFileSync(file, "utf8")).session;
+  return (readFixture("session.json") as { session: CcusageSessionRow[] }).session;
+}
+
+// A ccusage client that answers from the committed oracle files.
+export function fixtureClient(): CcusageClient {
+  return {
+    sessions: async () => ({ ok: true, data: parseSessionReport(readFixture("session.json")) }),
+    daily: async () => ({ ok: true, data: parseDailyReport(readFixture("daily.json")) }),
+    version: async () => "20.1.3",
+  };
+}
+
+// A ccusage client that always fails the same way.
+export function failingClient(reason: "missing" | "timeout" = "missing"): CcusageClient {
+  const fail = async () => ({ ok: false as const, reason, detail: `fake ${reason}` });
+  return { sessions: fail, daily: fail, version: async () => null };
 }
 
 // mtime and size change whenever the repo is checked out; drop them so

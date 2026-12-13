@@ -35,7 +35,7 @@ export default async function LaunchPage() {
             Start anywhere, on any model.
           </h1>
           <p className="mt-4 max-w-xl text-[16px] leading-[1.55] text-body">
-            Studio detected the model backends available on this machine. Add
+            Launch a new Claude Code session on any backend detected on this machine. Add
             your own, tune any profile, then copy a ready-to-run command.
           </p>
         </header>

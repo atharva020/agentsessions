@@ -87,6 +87,36 @@
   --color-error: #d4625f;
 }
 
+/* Chart palette — validated with the dataviz CVD/contrast checks against
+   the canvas in each mode (scripts/validate_palette.js). Agents take slots
+   1–4 in a fixed order so a color always means the same agent; token types
+   use a second validated set so no hue means two things on one page. */
+:root {
+  --viz-bar: #cc785c; /* single-series bars: brand coral */
+  --viz-agent-1: #2a78d6; /* Claude Code */
+  --viz-agent-2: #eb6834; /* Codex */
+  --viz-agent-3: #1baf7a; /* OpenCode */
+  --viz-agent-4: #eda100; /* OpenClaw */
+  --viz-other: #a8a39a; /* folded "Other" and de-emphasis */
+  --viz-tok-output: #e34948;
+  --viz-tok-input: #6250d6;
+  --viz-tok-cache-write: #008300;
+  --viz-tok-cache-read: #e87ba4;
+  --viz-grid: #ebe6df;
+}
+.dark {
+  --viz-agent-1: #3987e5;
+  --viz-agent-2: #d95926;
+  --viz-agent-3: #199e70;
+  --viz-agent-4: #c98500;
+  --viz-other: #6b665e;
+  --viz-tok-output: #e66767;
+  --viz-tok-input: #9085e9;
+  --viz-tok-cache-write: #008300;
+  --viz-tok-cache-read: #d55181;
+  --viz-grid: #2c2822;
+}
+
 body {
   background: var(--color-canvas);
   color: var(--color-body);

@@ -26,8 +26,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AgentSessions — for Claude Code",
-  description: "Browse and resume Claude Code sessions across all your projects",
+  title: "AgentSessions",
+  description:
+    "Browse, resume and cost your coding-agent sessions: Claude Code, Codex, OpenCode and more",
 };
 
 export default function RootLayout({

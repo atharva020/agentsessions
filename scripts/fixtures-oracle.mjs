@@ -9,6 +9,7 @@
 // pricing so the output is reproducible.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 const CCUSAGE_VERSION = "20.1.3";
@@ -21,6 +22,8 @@ mkdirSync(outDir, { recursive: true });
 const env = {
   PATH: process.env.PATH,
   HOME: home,
+  // Keep npx's cache and logs out of fixtures/home (HOME points there).
+  npm_config_cache: path.join(os.tmpdir(), "agentsessions-oracle-npm"),
   CCUSAGE_TELEMETRY_DISABLED: "1",
   DO_NOT_TRACK: "1",
   TZ: "UTC",

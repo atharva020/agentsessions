@@ -1,0 +1,6 @@
+{"type": "session", "version": 3, "id": "88888888-8888-4888-8888-888888888888", "timestamp": "2026-12-05T12:00:00.000Z", "cwd": "/tmp/claw-workspace"}
+{"type": "model_change", "id": "m1", "parentId": null, "timestamp": "2026-12-05T12:00:00.001Z", "provider": "google", "modelId": "gemini-2.5-flash"}
+{"type": "message", "id": "u1", "parentId": "m1", "timestamp": "2026-12-05T12:00:01.000Z", "message": {"role": "user", "content": [{"type": "text", "text": "Remind me about the demo"}]}}
+{"type": "message", "id": "a1", "parentId": "u1", "timestamp": "2026-12-05T12:00:03.000Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "Setting it."}, {"type": "toolCall", "id": "t1", "name": "cron"}], "model": "gemini-2.5-flash", "usage": {"input": 4000, "output": 60, "cacheRead": 0, "cacheWrite": 0, "totalTokens": 4060}}}
+{"type": "message", "id": "r1", "parentId": "a1", "timestamp": "2026-12-05T12:00:04.000Z", "message": {"role": "toolResult", "toolCallId": "t1", "toolName": "cron", "content": [{"type": "text", "text": "ok"}]}}
+{"type": "message", "id": "a2", "parentId": "r1", "timestamp": "2026-12-05T12:00:05.000Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "Done."}], "model": "gemini-2.5-flash", "usage": {"input": 4100, "output": 20, "cacheRead": 3900, "cacheWrite": 0, "totalTokens": 8020}}}

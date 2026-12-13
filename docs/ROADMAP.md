@@ -49,77 +49,107 @@ Each phase ships on its own and leaves the app working.
 
 **Exit:** tests green in CI.
 
-### Phase 1: Adapter seam and parser correctness
-- `lib/agents/types.ts`: `AgentAdapter { id, roots(), discover(), parse(),
-  resumeCommand(), capabilities }`, and `SessionSummary` gains `agent` and
-  `usageKey`.
-- Move the Claude parser to `lib/agents/claude.ts` and fix:
-  1. De-duplicate assistant lines by `message.id + requestId`, falling back to
-     session + timestamp. This also fixes `messageCount`.
-  2. Read `<id>/subagents/*.jsonl` and `isSidechain` usage into the parent
-     session's totals. Sidechain lines stay out of prompts and `contextTokens`.
-  3. Find every root: `~/.claude/projects`, `~/.config/claude/projects`, and
-     `CLAUDE_CONFIG_DIR` (comma-separated).
-- Index cache: re-parse a file only when `(path, mtime, size)` changes.
+### Phase 1: Adapter seam and parser correctness ✅
+- `lib/agents/types.ts`: the `AgentAdapter` contract, `SessionSummary` (now
+  with `agent`, `usageKey` and `subagentCount`), and the client-safe
+  capability table `AGENTS`.
+- `lib/agents/claude.ts`: the Claude parser, fixed:
+  1. **De-duplication** uses the same keys as ccusage. With a `requestId`:
+     `message.id + requestId`, last line wins (early lines can be partial
+     streaming snapshots). Without one: a line continues its parent's response
+     when `parentUuid` points at a line with the same `message.id`, otherwise
+     it is keyed by session + timestamp.
+  2. **Subagents**: `<id>/subagents/*.jsonl` and inline `isSidechain` lines
+     count toward the session's tokens, models and tool calls, but not toward
+     its prompts, turns, context size or primary model.
+  3. **Roots**: `CLAUDE_CONFIG_DIR` (comma-separated) when set, otherwise
+     `~/.config/claude/projects` and `~/.claude/projects`. Directories reached
+     twice through symlinks are scanned once.
+- `lib/agents/file-cache.ts`: per-file parse cache keyed on `(mtime, size)`.
+- `lib/sessions.ts` keeps its public API and merges every adapter's sessions.
 
-**Exit:** every `known-bugs` test is flipped to `it`. Snapshot diffs are only
-the intended corrections. Fixture totals match ccusage.
+**Known divergence from ccusage:** proxy backends with no `requestId` write a
+partial snapshot (`{input_tokens, output_tokens: 0}` only) before the final
+usage. We count that as one response. ccusage 20.1.3 counts both lines,
+double-counting the input (about 3.5% of the affected session). Fixture
+session `66666666…` pins both numbers.
 
-### Phase 2: Accounting plane (ccusage)
-- `UsageProvider` with `CcusageProvider` (primary) and `LocalUsageProvider`
-  (de-duplicated tokens, no cost).
-- Treat ccusage as an untrusted external process:
-  - pinned exact version as a dependency
-  - `execFile` with no shell, a timeout and a stdout size cap
-  - schema check on its JSON
-  - an in-memory TTL cache
-  - `--offline` by default
-  - `CCUSAGE_TELEMETRY_DISABLED=1` on every run
-- Binary lookup: path passed in by `bin/cli.js`, then `require.resolve` in
-  dev, then `PATH`, then report unavailable.
-- Provider selection returns `{source, degradedReason}`, and the UI shows a
-  banner from that.
+**Verified:** on a real machine, 15 of 17 sessions match ccusage exactly. The
+other 2 differ only because of the divergence above.
 
-**Exit:** Analytics shows cost, labels unpriced models clearly, and still
-works when ccusage is missing.
+### Phase 2: Accounting plane (ccusage) ✅
+- `lib/usage/ccusage.ts`: the pinned binary run as an untrusted child
+  process — `execFile` with no shell, 60s timeout, 64 MB output cap, a shape
+  check on every report, a 30s result cache shared by concurrent requests,
+  `--offline` pricing and `CCUSAGE_TELEMETRY_DISABLED=1` on every run.
+  Failures come back typed: `missing`, `timeout`, `exit`, `bad-json`,
+  `bad-shape`.
+- Binary lookup: `AGENTSESSIONS_CCUSAGE` (set by `bin/cli.js` for the packaged
+  server), then `node_modules/ccusage`, then `PATH`.
+- Uses the unified `ccusage session` / `daily --by-agent` reports (all agents,
+  keyed by `period`), not the Claude-only `ccusage claude …` shapes.
+- `lib/usage/report.ts` picks the source: ccusage when both reports succeed,
+  otherwise local token counts with `degraded` set; the UI shows a banner from
+  it. A different installed ccusage version adds a warning.
+- Unpriced models: ccusage marks them `missingPricing` with cost 0; we turn
+  that into `cost: null` so they are listed, never counted as free.
 
-### Phase 3: Query layer and Analytics
-- Move aggregation into `lib/query/`. Pages call query functions and never
-  loop over raw sessions.
-- ccusage rows with no matching session go into an explicit "Unattributed"
-  bucket, so totals always add up.
-- Add cost by project, branch and agent, and keep unpriced models out of the
-  $ total.
+### Phase 3: Query layer and Analytics ✅
+- `lib/query/analytics.ts`: one pure function joins sessions to usage on
+  `(agent, usageKey)` and builds every view: totals, by model, agent, project,
+  branch, tool and day. Usage with no listable session (deleted or archived
+  transcripts, agents without an adapter) goes to Unattributed, so every
+  breakdown adds up to the total (tested).
+- The Analytics page shows cost first when ccusage is available, tokens
+  otherwise, plus the agents found on the machine and the export panel.
+- The `setState`-in-effect lint errors are gone: localStorage and the theme
+  class are read through `useSyncExternalStore`.
 
-**Exit:** every number on the page traces back to one tested query function.
+### Phase 4: Agent adapter rollout ✅
+Research notes for every agent are in [agents.md](agents.md).
 
-### Phase 4: Agent adapter rollout
-Before each adapter, write a short research note: where the agent stores
-data, the format, how its session ID maps to ccusage's, and how to resume.
+| Agent | Status |
+|---|---|
+| Codex | Adapter: live, archived and `.jsonl.zst` rollouts, thread titles, resume |
+| OpenCode | Adapter: SQLite via `node:sqlite`, resume and fork |
+| OpenClaw | Adapter: browse only (sessions belong to chat channels) |
+| Gemini CLI, Antigravity, Copilot CLI, others | Cost only via ccusage; no local data to build an adapter against yet |
+| Warp, Cursor | Detected; history isn't stored locally |
 
-| Order | Agent | Storage | ccusage | Notes |
-|---|---|---|---|---|
-| 1 | Codex | JSONL in `${CODEX_HOME:-~/.codex}/sessions`, `archived_sessions` | ✅ | ccusage key = path under `sessions/`; resume via `codex resume` |
-| 2 | OpenCode | SQLite `~/.local/share/opencode/opencode.db` | ✅ | needs `node:sqlite` (Node ≥22.5) |
-| 3 | Gemini CLI, Antigravity, Copilot CLI, OpenClaw | to research | ✅ | |
-| — | Warp, Cursor | agent history appears to be stored on their servers | ❌ | show "detected, not stored locally" unless research proves otherwise |
+`engines` is now `>=22.15`. `bin/cli.js` warns on older Node; there the
+OpenCode adapter returns nothing and `.zst` rollouts are skipped.
 
-Agents with ccusage support but no adapter show up as cost-only.
+### Phase 5: Team edition — local half ✅
+- **Export boundary** (`lib/export/`): rows of `day, agent, model, client,
+  project, branch, tokens, cost`, built from an explicit allowlist. Tests
+  assert the exact key set and that no prompt, title, path or session id
+  appears in the output. Each session's ccusage cost is split across the days
+  it ran using our per-day token counts (cost-weighted), and the parts sum
+  back to ccusage's totals exactly.
+- `~/.agentsessions/clients.json` names clients and projects by path prefix;
+  anything unnamed is a salted hash (per-machine salt in
+  `~/.agentsessions/export-salt`). `hashBranches` hashes branch names too.
+- Delivery: `/api/export?format=csv|json&since&until`, buttons on Analytics,
+  and `agentsessions export` in the CLI.
+- **Cost-aware switching:** the resume panel estimates what continuing costs
+  on the chosen model (cold and warm cache) against staying on the current
+  one. Prices come from ccusage's own table: `lib/usage/pricing.ts` costs a
+  synthetic one-token-type-per-session history in a temp HOME and reads the
+  per-million rates back.
 
-**Exit for each adapter:** it lives in `lib/agents/<agent>.ts` with its
-fixtures, and needs no changes outside that file and its badge.
+**Not built:** the collector server that receives exports from several
+developers. It is a separate deliverable and needs decisions first: where it
+is hosted, who can read it, how long data is kept, and how developers on
+client-owned laptops consent.
 
-### Phase 5: Team edition (separate deliverable)
-- The local app stays authoritative and offline. Syncing is an opt-in export
-  of allowlisted fields only: agent, day, model, tokens, cost, project ID and
-  branch. Never prompts or code.
-- Project-to-client mapping lives in a local `clients.json`. Paths can
-  optionally be hashed.
-- The collector server is a separate package. Settle consent and retention
-  for client-owned laptops before building it.
+## Next
 
-Cost-aware model switching is a feature on top of Phase 3, built into the
-resume dialog.
+1. Collector server for team roll-ups (after the decisions above).
+2. Adapters for Gemini CLI, Antigravity and Copilot CLI once real sample data
+   is available to test against.
+3. Cross-agent hand-off: continue a Codex or OpenCode session in Claude Code
+   (and back). Needs a transcript converter per pair.
+4. Report the proxy partial-snapshot double count upstream to ccusage.
 
 ## Decisions
 
@@ -128,5 +158,8 @@ resume dialog.
 | ccusage integration | Child process, pinned exact version | Rust binary, and its JSON shape changes between releases |
 | Pricing source | `--offline` by default | "Nothing leaves your machine" |
 | ccusage telemetry | Disabled per run with an env var | Same, without touching the user's global setting |
-| Node baseline | 22 (`.nvmrc`, CI, `@types/node`); raise `engines` in Phase 4 | `node:sqlite` and zstd are built in |
+| Node baseline | `engines >=22.15`, `.nvmrc` 22, CI 22 | `node:sqlite` and zstd are built in |
 | Codex join key | Path under `sessions/`, not `session_meta.id` | That's how ccusage keys Codex rows |
+| Prices for estimates | Read back from ccusage via a synthetic history | One price source for the whole app, works offline |
+| Unattributed usage | Its own bucket, never dropped | Totals must match ccusage |
+| Packaging | `outputFileTracingExcludes` for project files | The tracer otherwise copies fixtures and `.claude/settings.local.json` into the npm bundle |

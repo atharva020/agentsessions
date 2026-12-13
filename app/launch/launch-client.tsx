@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   buildCommand,
   PERMISSION_MODES,
@@ -8,6 +8,14 @@ import {
   type Provider,
 } from "@/lib/models";
 import { formatCompact } from "@/lib/format";
+import {
+  K_CUSTOM,
+  K_OVR,
+  K_RECENT,
+  useHydrated,
+  useStoredJSON,
+  type Override,
+} from "@/lib/profile-store";
 
 export type DiscoveredDTO = {
   model: ModelInfo;
@@ -16,7 +24,6 @@ export type DiscoveredDTO = {
   isDefault?: boolean;
 };
 type Source = "anthropic" | "ollama" | "env" | "custom";
-type Override = { label?: string; contextWindow?: number; agentCapable?: boolean };
 type Merged = {
   model: ModelInfo;
   source: Source;
@@ -36,26 +43,7 @@ type Recent = {
   ts: number;
 };
 
-const K_OVR = "ccs:profile-overrides";
-const K_CUSTOM = "ccs:custom-profiles";
-const K_RECENT = "ccs:recent-launches";
 const CUSTOM = "__custom_path__";
-
-function load<T>(key: string, fallback: T): T {
-  try {
-    const v = localStorage.getItem(key);
-    return v ? (JSON.parse(v) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-function persist(key: string, value: unknown) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    /* localStorage unavailable */
-  }
-}
 
 function relTime(ms: number): string {
   const m = Math.round((Date.now() - ms) / 60000);
@@ -80,17 +68,12 @@ export function LaunchClient({
   projects: { name: string; path: string }[];
   ollamaRunning: boolean;
 }) {
-  const [mounted, setMounted] = useState(false);
-  const [overrides, setOverrides] = useState<Record<string, Override>>({});
-  const [custom, setCustom] = useState<ModelInfo[]>([]);
-  const [recents, setRecents] = useState<Recent[]>([]);
-
-  useEffect(() => {
-    setOverrides(load<Record<string, Override>>(K_OVR, {}));
-    setCustom(load<ModelInfo[]>(K_CUSTOM, []));
-    setRecents(load<Recent[]>(K_RECENT, []));
-    setMounted(true);
-  }, []);
+  // Profiles and recents live in localStorage, so the builder renders only
+  // after hydration.
+  const mounted = useHydrated();
+  const [overrides, setOverrides] = useStoredJSON<Record<string, Override>>(K_OVR, {});
+  const [custom, setCustom] = useStoredJSON<ModelInfo[]>(K_CUSTOM, []);
+  const [recents, setRecents] = useStoredJSON<Recent[]>(K_RECENT, []);
 
   const merged: Merged[] = useMemo(() => {
     const base: Merged[] = discovered.map((d) => {
@@ -130,17 +113,16 @@ export function LaunchClient({
     projects[0]?.path ?? CUSTOM,
   );
   const [customPath, setCustomPath] = useState("");
-  const [modelId, setModelId] = useState(defaultModelId);
+  const [chosenModelId, setModelId] = useState<string | null>(null);
   const [permissionMode, setPermissionMode] = useState<string>("default");
   const [prompt, setPrompt] = useState("");
   const [copied, setCopied] = useState(false);
 
-  // Keep selection valid as profiles load/change.
-  useEffect(() => {
-    if (mounted && !merged.some((m) => m.model.id === modelId)) {
-      setModelId(defaultModelId);
-    }
-  }, [mounted, merged, modelId, defaultModelId]);
+  // Fall back to the default whenever the chosen profile goes away.
+  const modelId =
+    chosenModelId && merged.some((m) => m.model.id === chosenModelId)
+      ? chosenModelId
+      : defaultModelId;
 
   const selected = merged.find((m) => m.model.id === modelId) ?? merged[0];
   const cwd = projectChoice === CUSTOM ? customPath : projectChoice;
@@ -176,7 +158,6 @@ export function LaunchClient({
     };
     const next = [entry, ...recents].slice(0, 8);
     setRecents(next);
-    persist(K_RECENT, next);
   }
 
   // ── profile editing ─────────────────────────────────────────────
@@ -185,25 +166,21 @@ export function LaunchClient({
   function saveOverride(id: string, ovr: Override) {
     const next = { ...overrides, [id]: ovr };
     setOverrides(next);
-    persist(K_OVR, next);
   }
   function clearOverride(id: string) {
     const next = { ...overrides };
     delete next[id];
     setOverrides(next);
-    persist(K_OVR, next);
   }
   function upsertCustom(model: ModelInfo) {
     const next = custom.some((c) => c.id === model.id)
       ? custom.map((c) => (c.id === model.id ? model : c))
       : [...custom, model];
     setCustom(next);
-    persist(K_CUSTOM, next);
   }
   function deleteCustom(id: string) {
     const next = custom.filter((c) => c.id !== id);
     setCustom(next);
-    persist(K_CUSTOM, next);
   }
 
   if (!mounted) {
@@ -392,7 +369,6 @@ export function LaunchClient({
             <button
               onClick={() => {
                 setRecents([]);
-                persist(K_RECENT, []);
               }}
               className="text-[12px] text-muted hover:text-body-strong"
             >
