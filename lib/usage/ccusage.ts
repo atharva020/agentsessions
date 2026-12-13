@@ -197,9 +197,11 @@ function parseWith<T>(raw: CcusageResult<string>, parse: (json: unknown) => T): 
 
 // ── Client ───────────────────────────────────────────────────────────────
 
+// `since` = YYYY-MM-DD; omitted = all time. ccusage filters entries, not
+// sessions, so a session that started earlier counts only its usage since.
 export interface CcusageClient {
-  sessions(): Promise<CcusageResult<SessionReport>>;
-  daily(since: string): Promise<CcusageResult<DayUsage[]>>; // since = YYYY-MM-DD
+  sessions(since?: string): Promise<CcusageResult<SessionReport>>;
+  daily(since?: string): Promise<CcusageResult<DayUsage[]>>;
   version(): Promise<string | null>;
 }
 
@@ -235,11 +237,14 @@ export function createCcusageClient(opts: CcusageClientOptions = {}): CcusageCli
     return parseWith(await run(command, [...args, "--json", offline], { env, timeoutMs }), parse);
   }
 
+  const sinceArgs = (since?: string) => (since ? ["--since", since.replaceAll("-", "")] : []);
+
   return {
-    sessions: () => cached("session", () => report(["session"], parseSessionReport)),
+    sessions: (since) =>
+      cached(`session:${since ?? "all"}`, () => report(["session", ...sinceArgs(since)], parseSessionReport)),
     daily: (since) =>
-      cached(`daily:${since}`, () =>
-        report(["daily", "--by-agent", "--since", since.replaceAll("-", "")], parseDailyReport),
+      cached(`daily:${since ?? "all"}`, () =>
+        report(["daily", "--by-agent", ...sinceArgs(since)], parseDailyReport),
       ),
     version() {
       versionPromise ??= command

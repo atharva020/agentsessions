@@ -23,6 +23,10 @@ export type SessionUsage = {
   models: ModelUsage[];
 };
 
+// How a session's usage is keyed across the two planes (ccusage's agent id
+// and its own session key).
+export const sessionCostKey = (s: { agent: string; usageKey: string }) => `${s.agent}:${s.usageKey}`;
+
 export type AgentDayUsage = {
   agent: string;
   tokens: TokenStats;

@@ -681,7 +681,7 @@ exports[`all agents > lists sessions 1`] = `
 }
 `;
 
-exports[`analytics > joins sessions to ccusage usage 1`] = `
+exports[`analytics > joins sessions to ccusage usage for one period 1`] = `
 {
   "byAgent": [
     {
@@ -699,20 +699,6 @@ exports[`analytics > joins sessions to ccusage usage 1`] = `
       "total": 15170,
     },
     {
-      "agent": "codex",
-      "browsable": 3,
-      "cost": 0.0289325,
-      "label": "Codex",
-      "sessions": 3,
-      "tokens": {
-        "cacheRead": 11500,
-        "cacheWrite": 0,
-        "input": 8500,
-        "output": 780,
-      },
-      "total": 20780,
-    },
-    {
       "agent": "opencode",
       "browsable": 2,
       "cost": 0.015629999999999998,
@@ -725,6 +711,20 @@ exports[`analytics > joins sessions to ccusage usage 1`] = `
         "output": 440,
       },
       "total": 4690,
+    },
+    {
+      "agent": "codex",
+      "browsable": 3,
+      "cost": 0.014525,
+      "label": "Codex",
+      "sessions": 1,
+      "tokens": {
+        "cacheRead": 7000,
+        "cacheWrite": 0,
+        "input": 4000,
+        "output": 450,
+      },
+      "total": 11450,
     },
     {
       "agent": "openclaw",
@@ -771,20 +771,6 @@ exports[`analytics > joins sessions to ccusage usage 1`] = `
       "total": 3490,
     },
     {
-      "branch": "release",
-      "cost": 0.010575000000000001,
-      "projectName": "other-app",
-      "projectPath": "/tmp/other-app",
-      "sessions": 2,
-      "tokens": {
-        "cacheRead": 4000,
-        "cacheWrite": 0,
-        "input": 5500,
-        "output": 650,
-      },
-      "total": 10150,
-    },
-    {
       "branch": "main",
       "cost": 0.0016500000000000002,
       "projectName": "other-app",
@@ -798,22 +784,22 @@ exports[`analytics > joins sessions to ccusage usage 1`] = `
       },
       "total": 375,
     },
+    {
+      "branch": "release",
+      "cost": 0,
+      "projectName": "other-app",
+      "projectPath": "/tmp/other-app",
+      "sessions": 1,
+      "tokens": {
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "input": 2500,
+        "output": 400,
+      },
+      "total": 2900,
+    },
   ],
   "byDay": [
-    {
-      "agents": [],
-      "cost": 0,
-      "date": "2026-11-29",
-      "sessions": 0,
-      "total": 0,
-    },
-    {
-      "agents": [],
-      "cost": 0,
-      "date": "2026-11-30",
-      "sessions": 0,
-      "total": 0,
-    },
     {
       "agents": [
         {
@@ -899,6 +885,26 @@ exports[`analytics > joins sessions to ccusage usage 1`] = `
       "sessions": 3,
       "total": 19120,
     },
+    {
+      "agents": [
+        {
+          "agent": "openclaw",
+          "cost": 0.0027469999999999994,
+          "total": 12080,
+        },
+      ],
+      "cost": 0.0027469999999999994,
+      "date": "2026-12-06",
+      "sessions": 1,
+      "total": 12080,
+    },
+    {
+      "agents": [],
+      "cost": 0,
+      "date": "2026-12-07",
+      "sessions": 0,
+      "total": 0,
+    },
   ],
   "byModel": [
     {
@@ -915,17 +921,17 @@ exports[`analytics > joins sessions to ccusage usage 1`] = `
       "total": 10455,
     },
     {
-      "cost": 0.0234325,
+      "cost": 0.014525,
       "model": "gpt-5.3-codex",
       "priced": true,
-      "sessions": 3,
+      "sessions": 1,
       "tokens": {
-        "cacheRead": 8500,
+        "cacheRead": 7000,
         "cacheWrite": 0,
-        "input": 7500,
-        "output": 630,
+        "input": 4000,
+        "output": 450,
       },
-      "total": 16630,
+      "total": 11450,
     },
     {
       "cost": 0.009125000000000001,
@@ -939,19 +945,6 @@ exports[`analytics > joins sessions to ccusage usage 1`] = `
         "output": 60,
       },
       "total": 1360,
-    },
-    {
-      "cost": 0.0055000000000000005,
-      "model": "gpt-5.4",
-      "priced": true,
-      "sessions": 1,
-      "tokens": {
-        "cacheRead": 3000,
-        "cacheWrite": 0,
-        "input": 1000,
-        "output": 150,
-      },
-      "total": 4150,
     },
     {
       "cost": 0.005493999999999999,
@@ -1013,36 +1006,18 @@ exports[`analytics > joins sessions to ccusage usage 1`] = `
         "opencode",
         "claude",
       ],
-      "cost": 0.05903660000000001,
+      "cost": 0.055204100000000006,
       "key": "/tmp/demo-app",
       "projectName": "demo-app",
       "projectPath": "/tmp/demo-app",
-      "sessions": 7,
+      "sessions": 6,
       "tokens": {
-        "cacheRead": 13300,
+        "cacheRead": 12800,
         "cacheWrite": 2050,
-        "input": 12240,
-        "output": 1975,
+        "input": 10740,
+        "output": 1895,
       },
-      "total": 29565,
-    },
-    {
-      "agents": [
-        "codex",
-        "claude",
-      ],
-      "cost": 0.012225000000000001,
-      "key": "/tmp/other-app",
-      "projectName": "other-app",
-      "projectPath": "/tmp/other-app",
-      "sessions": 3,
-      "tokens": {
-        "cacheRead": 4000,
-        "cacheWrite": 300,
-        "input": 5550,
-        "output": 675,
-      },
-      "total": 10525,
+      "total": 27485,
     },
     {
       "agents": [
@@ -1079,15 +1054,28 @@ exports[`analytics > joins sessions to ccusage usage 1`] = `
       },
       "total": 12080,
     },
+    {
+      "agents": [
+        "claude",
+      ],
+      "cost": 0.0016500000000000002,
+      "key": "/tmp/other-app",
+      "projectName": "other-app",
+      "projectPath": "/tmp/other-app",
+      "sessions": 2,
+      "tokens": {
+        "cacheRead": 0,
+        "cacheWrite": 300,
+        "input": 2550,
+        "output": 425,
+      },
+      "total": 3275,
+    },
   ],
   "byTool": [
     {
       "count": 2,
       "tool": "Read",
-    },
-    {
-      "count": 1,
-      "tool": "apply_patch",
     },
     {
       "count": 1,
@@ -1115,47 +1103,80 @@ exports[`analytics > joins sessions to ccusage usage 1`] = `
     },
     {
       "count": 1,
-      "tool": "shell",
-    },
-    {
-      "count": 1,
       "tool": "Task",
     },
   ],
-  "cacheHitRate": 0.4052308685824992,
+  "cacheHitRate": 0.38911975821684924,
   "ccusageVersion": "20.1.3",
   "degraded": null,
+  "distribution": {
+    "bins": [
+      {
+        "count": 5,
+        "hi": 0.003,
+        "lo": 0.001,
+        "sum": 0.011209,
+      },
+      {
+        "count": 2,
+        "hi": 0.01,
+        "lo": 0.003,
+        "sum": 0.013217500000000002,
+      },
+      {
+        "count": 3,
+        "hi": 0.03,
+        "lo": 0.01,
+        "sum": 0.0401716,
+      },
+    ],
+    "count": 10,
+    "max": 0.014525,
+    "median": 0.00430725,
+    "p90": 0.0134945,
+    "sum": 0.0645981,
+    "top": {
+      "n": 1,
+      "share": 0.22485181452705263,
+    },
+  },
   "period": {
-    "cost": 0.061851100000000006,
+    "activeDays": 6,
+    "cost": 0.0645981,
     "days": 7,
     "hasPrev": true,
     "prevCost": 0.0038325,
     "prevSessions": 1,
     "prevTotal": 2080,
-    "sessions": 9,
-    "total": 43390,
+    "sessions": 10,
+    "total": 55470,
   },
   "pricing": "offline",
   "source": "ccusage",
   "totals": {
     "agents": 4,
-    "browsable": 12,
-    "cost": 0.07900560000000001,
-    "messages": 34,
-    "models": 8,
-    "sessions": 14,
+    "browsable": 10,
+    "cost": 0.0645981,
+    "messages": 28,
+    "models": 7,
+    "sessions": 12,
     "tokens": {
-      "cacheRead": 25100,
+      "cacheRead": 20600,
       "cacheWrite": 2350,
-      "input": 34490,
-      "output": 2860,
+      "input": 29990,
+      "output": 2530,
     },
-    "toolCalls": 11,
-    "total": 64800,
+    "toolCalls": 9,
+    "total": 55470,
   },
   "unpricedModels": [
     "mystery-local-7b",
   ],
   "versionWarning": null,
+  "window": {
+    "days": 7,
+    "since": "2026-12-01",
+    "until": "2026-12-07",
+  },
 }
 `;

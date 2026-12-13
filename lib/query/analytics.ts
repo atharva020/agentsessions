@@ -1,9 +1,15 @@
 // Analytics views: joins the metadata plane (our sessions: project, branch,
 // tools) to the accounting plane (UsageReport: tokens, cost) on
 // (agent, usageKey). Pure functions, no I/O.
+//
+// Every number covers one window. The report's per-session usage is already
+// cut to that window by ccusage (it filters entries, not sessions), so a
+// session that spans the window's first day counts only its usage inside it.
 import { addTokens, localDay, zeroTokens } from "@/lib/agents/parse-utils";
 import { agentLabel, type SessionSummary, type TokenStats } from "@/lib/agents/types";
 import { totalTokens, type UsageReport } from "@/lib/usage/types";
+import { parseDay } from "./buckets";
+import { distribution, type Distribution } from "./stats";
 
 export const UNATTRIBUTED = "unattributed";
 
@@ -35,7 +41,8 @@ export type DayRow = {
 
 // The selected window against the same-length window before it.
 export type PeriodStats = {
-  days: number;
+  days: number; // days in the window (for all time, since the first usage)
+  activeDays: number; // days with any usage
   cost: number | null;
   total: number;
   sessions: number; // sessions with any activity in the window
@@ -43,6 +50,12 @@ export type PeriodStats = {
   prevTotal: number;
   prevSessions: number;
   hasPrev: boolean; // the earlier window has any usage at all
+};
+
+export type AnalyticsWindow = {
+  days: number | null; // null = all time
+  since: string; // first day of the window (YYYY-MM-DD)
+  until: string; // today
 };
 export type ToolRow = { tool: string; count: number };
 
@@ -52,9 +65,10 @@ export type AnalyticsView = {
   pricing: UsageReport["pricing"];
   ccusageVersion: string | null;
   versionWarning: string | null;
+  window: AnalyticsWindow;
   totals: Costed & {
-    sessions: number; // every session with usage or metadata
-    browsable: number; // sessions the app can list
+    sessions: number; // sessions with usage in the window, or activity when the source has none
+    browsable: number; // listable sessions active in the window
     messages: number;
     toolCalls: number;
     models: number;
@@ -64,13 +78,14 @@ export type AnalyticsView = {
   period: PeriodStats;
   // Share of prompt tokens served from cache: cacheRead / (input + cacheRead + cacheWrite).
   cacheHitRate: number | null;
+  // Per-session cost (tokens when there are no prices) across the window.
+  distribution: Distribution | null;
   byModel: ModelRow[];
   byAgent: AgentRow[];
   byProject: ProjectRow[];
   byBranch: BranchRow[];
-  byTool: ToolRow[];
-  byDay: DayRow[]; // the selected window
-  history: DayRow[]; // every day of the last `historyDays`, for weekly/monthly views
+  byTool: ToolRow[]; // from sessions active in the window (whole sessions)
+  byDay: DayRow[]; // every day of the window, oldest first
 };
 
 const key = (agent: string, usageKey: string) => `${agent}\u0000${usageKey}`;
@@ -97,17 +112,41 @@ function byCostThenTokens<T extends Costed>(name: (r: T) => string) {
   return (a: T, b: T) => (b.cost ?? -1) - (a.cost ?? -1) || b.total - a.total || name(a).localeCompare(name(b));
 }
 
+function daysBetween(a: string, b: string): number {
+  return Math.round((parseDay(b).getTime() - parseDay(a).getTime()) / 86_400_000);
+}
+
+// `days` = the last N days including today; null = all time. `usage` must
+// already be cut to the same window (see getUsageReport's `since`), with its
+// daily series reaching back twice as far for the comparison.
 export function buildAnalytics(
   sessions: SessionSummary[],
   usage: UsageReport,
-  opts: { days: number; historyDays?: number; now?: Date },
+  opts: { days: number | null; now?: Date },
 ): AnalyticsView {
+  const now = opts.now ?? new Date();
+  const today = localDay(now.getTime());
+  const firstUsage = usage.days.find((d) => totalTokens(d.tokens) > 0)?.date ?? today;
+  const span = opts.days ?? Math.max(daysBetween(firstUsage, today) + 1, 1);
+  const since = (() => {
+    const d = new Date(now);
+    d.setDate(now.getDate() - (span - 1));
+    return localDay(d.getTime());
+  })();
+  const inWindow = (s: SessionSummary) =>
+    opts.days === null ||
+    s.daily.some((d) => d.date >= since) ||
+    (!s.daily.length && !!s.lastTimestamp && localDay(s.lastTimestamp) >= since);
+  const listable = new Map<string, number>();
+  for (const s of sessions) listable.set(s.agent, (listable.get(s.agent) ?? 0) + 1);
+  const active = sessions.filter(inWindow);
+
   const meta = new Map(sessions.map((s) => [key(s.agent, s.usageKey), s]));
 
   const totals = {
     ...costed(),
     sessions: 0,
-    browsable: sessions.length,
+    browsable: active.length,
     messages: 0,
     toolCalls: 0,
     models: 0,
@@ -122,7 +161,7 @@ export function buildAnalytics(
   const agentRow = (agent: string) => {
     let row = agents.get(agent);
     if (!row) {
-      row = { ...costed(), agent, label: agentLabel(agent), sessions: 0, browsable: 0 };
+      row = { ...costed(), agent, label: agentLabel(agent), sessions: 0, browsable: listable.get(agent) ?? 0 };
       agents.set(agent, row);
     }
     return row;
@@ -179,13 +218,14 @@ export function buildAnalytics(
   }
 
   const tools = new Map<string, number>();
-  const sessionsByDay = new Map<string, number>();
-  for (const s of sessions) {
+  for (const s of active) {
     totals.messages += s.messageCount;
     totals.toolCalls += s.toolCalls;
-    agentRow(s.agent).browsable += 1;
     seen.add(key(s.agent, s.usageKey));
     for (const [tool, n] of Object.entries(s.tools)) tools.set(tool, (tools.get(tool) ?? 0) + n);
+  }
+  const sessionsByDay = new Map<string, number>();
+  for (const s of sessions) {
     const days = new Set(s.daily.map((d) => d.date));
     if (!days.size && s.lastTimestamp) days.add(localDay(s.lastTimestamp));
     for (const d of days) sessionsByDay.set(d, (sessionsByDay.get(d) ?? 0) + 1);
@@ -198,7 +238,6 @@ export function buildAnalytics(
   // render as empty columns and the comparison covers equal spans.
   const usageByDay = new Map(usage.days.map((d) => [d.date, d]));
   const priced = usage.source === "ccusage";
-  const now = opts.now ?? new Date();
   const series = (from: number, to: number): DayRow[] => {
     const out: DayRow[] = [];
     for (let i = from; i >= to; i--) {
@@ -218,9 +257,8 @@ export function buildAnalytics(
     }
     return out;
   };
-  const byDay = series(opts.days - 1, 0);
-  const history = series(Math.max(opts.historyDays ?? 0, opts.days) - 1, 0);
-  const prevDays = series(opts.days * 2 - 1, opts.days);
+  const byDay = series(span - 1, 0);
+  const prevDays = opts.days === null ? [] : series(span * 2 - 1, span);
 
   const activeIn = (rows: DayRow[]) => {
     const dates = new Set(rows.map((r) => r.date));
@@ -228,11 +266,12 @@ export function buildAnalytics(
   };
   const sumCost = (rows: DayRow[]) => (priced ? rows.reduce((n, r) => n + (r.cost ?? 0), 0) : null);
   const period: PeriodStats = {
-    days: opts.days,
+    days: span,
+    activeDays: byDay.filter((r) => r.total > 0).length,
     cost: sumCost(byDay),
     total: byDay.reduce((n, r) => n + r.total, 0),
     sessions: activeIn(byDay),
-    prevCost: sumCost(prevDays),
+    prevCost: opts.days === null ? null : sumCost(prevDays),
     prevTotal: prevDays.reduce((n, r) => n + r.total, 0),
     prevSessions: activeIn(prevDays),
     hasPrev: prevDays.some((r) => r.total > 0),
@@ -246,10 +285,12 @@ export function buildAnalytics(
     pricing: usage.pricing,
     ccusageVersion: usage.ccusageVersion,
     versionWarning: usage.versionWarning,
+    window: { days: opts.days, since, until: today },
     totals,
     unpricedModels: usage.unpricedModels,
     period,
     cacheHitRate: prompt > 0 ? totals.tokens.cacheRead / prompt : null,
+    distribution: distribution(usage.sessions.map((u) => (priced ? (u.cost ?? 0) : totalTokens(u.tokens)))),
     byModel: [...models.values()].sort(byCostThenTokens((r) => r.model)),
     byAgent: [...agents.values()].sort(byCostThenTokens((r) => r.agent)),
     byProject: [...projects.values()].sort(byCostThenTokens((r) => r.key)),
@@ -258,6 +299,5 @@ export function buildAnalytics(
       .map(([tool, count]) => ({ tool, count }))
       .sort((a, b) => b.count - a.count || a.tool.localeCompare(b.tool)),
     byDay,
-    history,
   };
 }

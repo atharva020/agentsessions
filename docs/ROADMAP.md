@@ -104,6 +104,18 @@ other 2 differ only because of the divergence above.
   otherwise, plus the agents found on the machine and the export panel.
 - The `setState`-in-effect lint errors are gone: localStorage and the theme
   class are read through `useSyncExternalStore`.
+- One period filter (`?period=7d|30d|90d|12m|all`) scopes every number. The
+  per-session report comes from `ccusage session --since`, which cuts each
+  session to the window, so breakdowns add up to the period total (tested).
+- Each chart is chosen for its question (`lib/query/stats.ts`,
+  `lib/query/buckets.ts`): stacked columns with an average line, a quartile
+  calendar heatmap, tokens-vs-spend by token type (per-type prices scaled to
+  ccusage's cost), and session cost as two histograms on one log axis
+  instead of a mean that the long tail distorts.
+- The Sessions page is one list across agents, newest first, with each
+  session's ccusage cost (`getSessionCosts`, streamed in after the list
+  renders), filters and the selected session in the URL, and a details pane
+  with the resume command.
 
 ### Phase 4: Agent adapter rollout ✅
 Research notes for every agent are in [agents.md](agents.md).

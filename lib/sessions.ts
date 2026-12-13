@@ -2,9 +2,9 @@
 // in lib/usage, aggregation in lib/query; this module wires them together.
 import { listAllSessions, type AgentAdapter, type SessionSummary } from "./agents";
 import { buildAnalytics, type AnalyticsView } from "./query/analytics";
-import type { CcusageClient } from "./usage/ccusage";
-import { getUsageReport } from "./usage/report";
-import type { UsageReport } from "./usage/types";
+import { defaultCcusageClient, type CcusageClient } from "./usage/ccusage";
+import { getUsageReport, sinceDate } from "./usage/report";
+import { sessionCostKey, type UsageReport } from "./usage/types";
 
 export type { ModelStats, SessionSummary, TokenStats } from "./agents";
 
@@ -54,6 +54,17 @@ export async function listProjectGroups(adapters?: AgentAdapter[]): Promise<Proj
   return groupByProject(await listSessions(adapters));
 }
 
+// Each session's all-time cost from ccusage, keyed by `sessionCostKey`.
+// null when ccusage can't run; a session's own entry is null when none of
+// its models has a price.
+export type SessionCosts = Record<string, number | null>;
+
+export async function getSessionCosts(opts: SourceOptions = {}): Promise<SessionCosts | null> {
+  const report = await (opts.client ?? defaultCcusageClient()).sessions();
+  if (!report.ok) return null;
+  return Object.fromEntries(report.data.sessions.map((u) => [sessionCostKey(u), u.cost]));
+}
+
 export async function getUsage(
   days: number,
   opts: SourceOptions & { now?: Date } = {},
@@ -63,15 +74,21 @@ export async function getUsage(
   return { sessions, usage };
 }
 
-const HISTORY_DAYS = 366;
+// The Analytics page's period: the last N days, or all time.
+export type Period = 7 | 30 | 90 | 365 | "all";
 
 export async function getAnalytics(
-  days = 30,
+  period: Period = 30,
   opts: SourceOptions & { now?: Date } = {},
 ): Promise<AnalyticsView> {
-  // A year of daily usage: twice the window for the period comparison, and
-  // enough history for the weekly and monthly views.
-  const historyDays = Math.max(days * 2, HISTORY_DAYS);
-  const { sessions, usage } = await getUsage(historyDays, opts);
-  return buildAnalytics(sessions, usage, { days, historyDays, now: opts.now });
+  const sessions = await listSessions(opts.adapters);
+  const days = period === "all" ? null : period;
+  const usage = await getUsageReport(sessions, {
+    // Twice the window, for the comparison with the period before it.
+    days: days === null ? null : days * 2,
+    since: days === null ? undefined : sinceDate(days, opts.now),
+    now: opts.now,
+    client: opts.client,
+  });
+  return buildAnalytics(sessions, usage, { days, now: opts.now });
 }

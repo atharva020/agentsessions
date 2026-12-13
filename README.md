@@ -1,8 +1,99 @@
+<div align="center">
+
 # AgentSessions
 
-A local studio to **browse, resume and cost** your coding-agent sessions — Claude Code, Codex, OpenCode and OpenClaw — with accurate token and cost accounting from [ccusage](https://github.com/ccusage/ccusage), cross-model resume for Claude Code, and an opt-in usage export for client billing. Runs entirely on your machine.
+**Every coding-agent session on your machine: searchable, resumable and costed.**
 
-> Every coding agent saves its sessions somewhere different, and once the terminal is closed it's hard to find which project a conversation lived in, or what it cost. AgentSessions gives you one searchable, cross-project, cross-agent view.
+Claude Code · Codex · OpenCode · OpenClaw, with token and cost accounting from [ccusage](https://github.com/ccusage/ccusage).<br>
+One command, runs entirely on your machine.
+
+[![CI](https://github.com/paragchirde/agentsessions/actions/workflows/ci.yml/badge.svg)](https://github.com/paragchirde/agentsessions/actions/workflows/ci.yml)
+![Node ≥ 22.15](https://img.shields.io/badge/node-%E2%89%A5%2022.15-3c873a)
+![Local only](https://img.shields.io/badge/data-stays%20local-cc785c)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+```bash
+npx @paragchirde/agentsessions
+```
+
+</div>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/analytics-dark.png">
+  <img alt="The Analytics page: spend, sessions, tokens and cache hit rate for the last 90 days with the change from the previous 90, and weekly spend stacked by agent with an average line" src="docs/screenshots/analytics-light.png">
+</picture>
+
+<p align="center"><sub>All screenshots use synthetic demo data (<code>scripts/demo-home.mjs</code>).</sub></p>
+
+## Why
+
+Every coding agent saves its sessions somewhere different. Once the terminal is closed, it's hard to answer simple questions:
+
+- *Which project was that conversation in, and how do I get back into it?*
+- *What did last month cost, and which model, agent, project or branch spent it?*
+- *Can I continue this session on a cheaper model, and what would switching cost?*
+
+AgentSessions reads every agent's history from disk and gives you one view across projects and agents.
+
+## Sessions
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sessions-dark.png">
+  <img alt="The Sessions page: project and agent filters on the left, sessions grouped by when they ran with each one's cost, and the selected session's details with its resume command and the cost of continuing on another model" src="docs/screenshots/sessions-light.png">
+</picture>
+
+- **Every session from every supported agent in one list**, newest first and grouped by when it ran. Filter by project or agent, search titles, prompts and branches, or sort by cost. A project worked on with several agents is one project.
+- **What each session cost**, from ccusage, and the total for whatever is filtered: one project, one agent, one search.
+- **Resume in one paste.** The details pane has the right command for the session's agent: `claude --resume`, `codex resume` or `opencode --session`, with a fork option where the agent supports one. Hover a row to copy it straight from the list.
+- **Continue a Claude Code session on any model**: Anthropic, a local Ollama model, or a LiteLLM/OpenRouter backend. A context-fit check warns before the thread is too big for the new model, and the pane shows what the first turn and each later turn will cost there.
+- **Keyboard first:** <kbd>/</kbd> searches, <kbd>↑</kbd> <kbd>↓</kbd> move through the list, <kbd>C</kbd> copies the resume command. Filters and the selected session live in the URL, so a view can be bookmarked.
+
+<img align="right" width="380" alt="The details pane for a Claude Code session: cost, tokens, messages, context, tool calls and duration, then a resume command that continues it on DeepSeek V4 Pro through Ollama, marked as a tight fit for the context window, with the estimated cost of the first and later turns" src="docs/screenshots/resume-light.png">
+
+### Continue on another model
+
+Pick any model in the details pane and the resume command changes to match: `claude --resume` for Anthropic models, `ollama launch claude` for local and Ollama Cloud models, or an env-prefixed command for a LiteLLM/OpenRouter profile you add.
+
+Before you paste it, you can see:
+
+- whether the session's context fits the new model's window (*fits context*, *tight fit* or *exceeds window*),
+- what the first turn costs there, since switching re-sends the whole thread uncached,
+- what each later turn costs, next to staying on the current model.
+
+<br clear="right">
+
+## Launch
+
+<img alt="The Launch page: three steps (project, model and options) with the detected models as cards, Qwen2.5 Coder running locally selected, and the generated ollama launch command with a Copy button" src="docs/screenshots/launch-light.png">
+
+Start a new Claude Code session on any backend this machine can reach: pick a project, a model (Anthropic, models Ollama has pulled, Ollama Cloud, or a profile you add) and a permission mode, optionally type the first prompt, and copy the command. Each model card shows its provider, context window and whether it can run as an agent (tool use) or only chat. Recent launches are kept for one-click reuse.
+
+## Analytics
+
+One period control (7 days, 30 days, 90 days, 12 months or all time) scopes every number on the page, so the breakdowns always add up to the headline. Each chart answers one question:
+
+| Question | Chart |
+|---|---|
+| How much did I spend, and is it going up? | The period's spend, its change from the previous period, and a sparkline |
+| When, and on which agent? | Stacked columns by day, week or month, with an average line |
+| What does my week look like? | A calendar heatmap shaded by quartile, the average day for each weekday, active days and longest streak |
+| Why don't token volume and spend line up? | Token types as a share of volume next to their share of the bill |
+| Is spend driven by a few big sessions? | Two histograms on one log axis: sessions per cost band, and each band's share of spend |
+| Which model, project, branch or tool? | Ranked bars, and a branch table with inline bars |
+
+<img alt="Activity heatmap for 90 days with streak stats and the average day by weekday, then spend by agent and by model" src="docs/screenshots/analytics-detail-light.png">
+
+<img alt="Token types compared by share of volume and share of spend, next to cost per session: median, 90th percentile and largest, with session counts and share of spend for each cost band" src="docs/screenshots/analytics-tokens-light.png">
+
+Models that ccusage has no price for are listed, counted in tokens, and left out of cost totals rather than counted as free. Colors keep one meaning per agent and are checked for color-blind separation and contrast in light and dark mode. Every chart has hover and keyboard tooltips, and its values are also in a data table or printed labels.
+
+## Export
+
+Token and cost totals per day, agent, model, project and branch, as CSV or JSON, for client billing or a team roll-up. Download them from the **Export** menu on the Analytics page (it covers the selected period), or from a terminal:
+
+```bash
+agentsessions export --format csv --since 2026-12-01 --out usage.csv
+```
 
 ## Run it
 
@@ -10,21 +101,13 @@ A local studio to **browse, resume and cost** your coding-agent sessions — Cla
 npx @paragchirde/agentsessions
 ```
 
-It starts a local server on `127.0.0.1` and opens your browser. Requires **Node ≥ 22.15** (older versions run, but skip OpenCode sessions and compressed Codex logs). Ollama is optional — if it's running, its models are auto-detected.
+It starts a local server on `127.0.0.1` and opens your browser. Requires **Node ≥ 22.15** (older versions run, but skip OpenCode sessions and compressed Codex logs). Ollama is optional; if it's running, its models are detected automatically.
 
 ```bash
 agentsessions --port 4317        # choose a port (default 4317)
-agentsessions --no-open          # don't auto-open the browser
+agentsessions --no-open          # don't open the browser
 agentsessions --online-pricing   # fetch current prices instead of ccusage's built-in table
-agentsessions export --format csv --since 2026-12-01 --out usage.csv
 ```
-
-## What it does
-
-- **Sessions** — every session from every supported agent, searchable and grouped by project (a project worked on with several agents is one group). Each card shows the model, live context size, subagents, and a copyable resume command. Claude Code sessions can be **continued on any model** (Anthropic, Ollama, or a LiteLLM/OpenRouter backend) with a context-fit check and an **estimate of what continuing costs** on each model.
-- **Launch** — auto-discovers your model backends and composes a new Claude Code session command with a project, model, permission mode and first prompt.
-- **Analytics** — total cost and tokens, cost by model, agent, project and git branch, tool usage, and a 30-day cost timeline. Numbers come from ccusage; models it has no price for are listed and left out of totals rather than counted as free.
-- **Export** — token and cost totals per day, agent, model, project and branch as CSV or JSON, for client billing or a team roll-up.
 
 ### Supported agents
 
@@ -43,6 +126,7 @@ The Analytics page lists which of these it found on your machine. Notes on each 
 
 - Session logs are read from disk and never leave your machine. The server binds to `127.0.0.1`.
 - ccusage runs with its telemetry **disabled** and with `--offline` pricing (its built-in LiteLLM price table) unless you pass `--online-pricing`.
+- Launch and resume generate commands for you to copy. AgentSessions never runs them and never handles your credentials. Custom model profiles stay in your browser.
 - The export contains only these fields: `day, agent, model, client, project, branch, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, cost`. No prompts, code, titles or file paths. Projects appear as a salted hash unless you name them:
 
 ```jsonc
@@ -63,12 +147,10 @@ The Analytics page lists which of these it found on your machine. Notes on each 
 
 ## How it works
 
-Two data planes joined on the session id:
+Two data planes, joined on the session id:
 
 - **Metadata** (titles, prompts, project, branch, tools, context size) comes from AgentSessions' own readers in `lib/agents/`, one adapter per agent.
-- **Accounting** (tokens, cost) comes from the pinned `ccusage` binary, run as a child process (`lib/usage/`). If ccusage is missing or fails, the app falls back to its own token counts — same de-duplication rules, no prices — and says why.
-
-For launching and resuming, it generates copyable shell commands; it never executes them or handles your credentials. Custom model profiles are stored in your browser.
+- **Accounting** (tokens, cost) comes from the pinned `ccusage` binary, run as a child process (`lib/usage/`). For a period, ccusage's `--since` cuts each session to the window, so a session that started earlier counts only its usage inside it. If ccusage is missing or fails, the app falls back to its own token counts (same de-duplication rules, no prices) and says why.
 
 ## Develop
 
@@ -82,6 +164,15 @@ npm run package          # production build + standalone bundle (what gets publi
 ```
 
 Tests run against synthetic logs in `fixtures/home`. ccusage's output over the same fixtures (`fixtures/ccusage/`) is the ground truth the parsers are checked against. See [docs/ROADMAP.md](docs/ROADMAP.md) for the architecture and plan.
+
+To try the app with realistic data, or to regenerate the screenshots above:
+
+```bash
+node scripts/demo-home.mjs                                      # ~6 months of history in .demo/home
+npm run package
+HOME="$PWD/.demo/home" node bin/cli.js --port 4318 --no-open &  # the app, reading only the demo data
+node scripts/screenshots.mjs                                    # headless Chrome → docs/screenshots
+```
 
 ## License
 

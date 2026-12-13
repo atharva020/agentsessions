@@ -85,6 +85,14 @@ describe("runs", () => {
     expect(r.ok && r.data.sessions[0].usageKey).toBe("telemetry=1 dnt=1 args=session --json --offline");
   });
 
+  it("cuts sessions to a window with --since, cached apart from all time", async () => {
+    const c = client("echo");
+    const since = await c.sessions("2026-12-01");
+    expect(since.ok && since.data.sessions[0].usageKey).toBe("telemetry=1 dnt=1 args=session --since 20261201 --json --offline");
+    const all = await c.sessions();
+    expect(all.ok && all.data.sessions[0].usageKey).toBe("telemetry=1 dnt=1 args=session --json --offline");
+  });
+
   it("fetches live prices only when asked to", async () => {
     const r = await client("echo", { AGENTSESSIONS_PRICING: "online" }).sessions();
     expect(r.ok && r.data.sessions[0].usageKey).toContain("--no-offline");

@@ -7,7 +7,8 @@ import { CCUSAGE_VERSION, defaultCcusageClient, pricingMode, type CcusageClient 
 import type { DayUsage, SessionUsage, UsageReport } from "./types";
 
 export type UsageReportOptions = {
-  days: number; // how far back the daily series goes
+  days: number | null; // how far back the daily series goes; null = all of it
+  since?: string; // per-session usage from this day on (YYYY-MM-DD); omitted = all time
   now?: Date;
   client?: CcusageClient;
 };
@@ -24,13 +25,13 @@ export async function getUsageReport(
 ): Promise<UsageReport> {
   const client = opts.client ?? defaultCcusageClient();
   const [s, d, version] = await Promise.all([
-    client.sessions(),
-    client.daily(sinceDate(opts.days, opts.now)),
+    client.sessions(opts.since),
+    client.daily(opts.days === null ? undefined : sinceDate(opts.days, opts.now)),
     client.version(),
   ]);
 
-  if (!s.ok) return localUsageReport(sessions, { reason: s.reason, detail: s.detail });
-  if (!d.ok) return localUsageReport(sessions, { reason: d.reason, detail: d.detail });
+  if (!s.ok) return localUsageReport(sessions, { reason: s.reason, detail: s.detail }, opts.since);
+  if (!d.ok) return localUsageReport(sessions, { reason: d.reason, detail: d.detail }, opts.since);
 
   return {
     source: "ccusage",
@@ -48,25 +49,48 @@ export async function getUsageReport(
 }
 
 // Token totals from our own parsers. Same de-duplication rules as ccusage,
-// but no prices, so every cost is null.
+// but no prices, so every cost is null. With `since`, each session counts
+// only its usage from that day on, as ccusage's own --since does.
 export function localUsageReport(
   sessions: SessionSummary[],
   degraded: UsageReport["degraded"],
+  since?: string,
 ): UsageReport {
   const usage: SessionUsage[] = sessions
-    .filter((s) => s.tokens.input + s.tokens.output + s.tokens.cacheRead + s.tokens.cacheWrite > 0)
-    .map((s) => ({
-      agent: s.agent,
-      usageKey: s.usageKey,
-      lastActivity: s.lastTimestamp,
-      tokens: s.tokens,
-      cost: null,
-      models: Object.entries(s.models).map(([model, m]) => ({
-        model,
-        tokens: { input: m.input, output: m.output, cacheRead: m.cacheRead, cacheWrite: m.cacheWrite },
+    .map((s): SessionUsage => {
+      if (!since) {
+        return {
+          agent: s.agent,
+          usageKey: s.usageKey,
+          lastActivity: s.lastTimestamp,
+          tokens: s.tokens,
+          cost: null,
+          models: Object.entries(s.models).map(([model, m]) => ({
+            model,
+            tokens: { input: m.input, output: m.output, cacheRead: m.cacheRead, cacheWrite: m.cacheWrite },
+            cost: null,
+          })),
+        };
+      }
+      const tokens = zeroTokens();
+      const models = new Map<string, ReturnType<typeof zeroTokens>>();
+      for (const d of s.daily) {
+        if (d.date < since) continue;
+        addTokens(tokens, d.tokens);
+        const m = models.get(d.model) ?? zeroTokens();
+        addTokens(m, d.tokens);
+        models.set(d.model, m);
+      }
+      return {
+        agent: s.agent,
+        usageKey: s.usageKey,
+        lastActivity: s.lastTimestamp,
+        tokens,
         cost: null,
-      })),
-    }));
+        models: [...models].map(([model, t]) => ({ model, tokens: t, cost: null })),
+      };
+    })
+    .filter((u) => u.tokens.input + u.tokens.output + u.tokens.cacheRead + u.tokens.cacheWrite > 0);
 
   const days = new Map<string, DayUsage>();
   for (const s of sessions) {

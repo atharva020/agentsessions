@@ -1,46 +1,62 @@
+"use client";
+
 import Link from "next/link";
-import { SpikeMark } from "./spike-mark";
+import { usePathname } from "next/navigation";
+import { LockIcon } from "./icons";
+import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
+import { cx } from "./ui";
 
 const TABS = [
-  { key: "sessions", label: "Sessions", href: "/" },
-  { key: "launch", label: "Launch", href: "/launch" },
-  { key: "analytics", label: "Analytics", href: "/analytics" },
+  { label: "Sessions", href: "/" },
+  { label: "Analytics", href: "/analytics" },
+  { label: "Launch", href: "/launch" },
 ] as const;
 
-export function SiteNav({
-  active,
-}: {
-  active: "sessions" | "launch" | "analytics";
-}) {
+export function SiteNav() {
+  const pathname = usePathname();
+  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+
   return (
-    <nav className="sticky top-0 z-30 h-16 border-b border-hairline bg-canvas/85 backdrop-blur">
-      <div className="mx-auto flex h-full max-w-[1200px] items-center justify-between px-6">
-        <div className="flex items-center gap-6">
-          <Link href="/" className="flex items-center gap-2 text-ink">
-            <SpikeMark size={20} className="text-ink" />
-            <span className="font-display text-[19px] leading-none text-ink">
-              AgentSessions
-            </span>
-          </Link>
-          <div className="hidden items-center gap-1 sm:flex">
-            {TABS.map((t) => (
+    <header className="sticky top-0 z-40 border-b border-hairline bg-canvas/85 backdrop-blur-md">
+      <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-4 px-4 sm:gap-8 sm:px-6">
+        <Link href="/" className="flex items-center gap-2 rounded-md" aria-label="AgentSessions home">
+          <Logo size={22} />
+          <span className="hidden text-[15px] font-semibold tracking-[-0.01em] text-ink sm:inline">AgentSessions</span>
+        </Link>
+
+        <nav aria-label="Main" className="flex h-full items-stretch gap-1">
+          {TABS.map((t) => {
+            const active = isActive(t.href);
+            return (
               <Link
-                key={t.key}
+                key={t.href}
                 href={t.href}
-                className={`rounded-md px-3 py-1.5 text-[14px] font-medium transition-colors ${
-                  active === t.key
-                    ? "bg-surface-cream-strong text-ink"
-                    : "text-muted hover:bg-surface-soft hover:text-body-strong"
-                }`}
+                aria-current={active ? "page" : undefined}
+                className={cx(
+                  "relative flex items-center px-2.5 text-[13.5px] font-medium transition-colors",
+                  active
+                    ? "text-ink after:absolute after:inset-x-2.5 after:-bottom-px after:h-0.5 after:rounded-full after:bg-ink"
+                    : "text-muted hover:text-ink",
+                )}
               >
                 {t.label}
               </Link>
-            ))}
-          </div>
+            );
+          })}
+        </nav>
+
+        <div className="ml-auto flex items-center gap-2">
+          <span
+            className="hidden items-center gap-1.5 rounded-full border border-hairline bg-surface px-2.5 py-1 text-[12px] font-medium text-muted md:flex"
+            title="AgentSessions reads session logs from disk and serves them on 127.0.0.1. Nothing leaves this machine."
+          >
+            <LockIcon size={12} />
+            Local only
+          </span>
+          <ThemeToggle />
         </div>
-        <ThemeToggle />
       </div>
-    </nav>
+    </header>
   );
 }

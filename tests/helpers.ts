@@ -42,10 +42,14 @@ export function ccusageSessions(): CcusageSessionRow[] {
   return (readFixture("session.json") as { session: CcusageSessionRow[] }).session;
 }
 
-// A ccusage client that answers from the committed oracle files.
+// A ccusage client that answers from the committed oracle files. A session
+// report cut to a window needs its own oracle (see fixtures-oracle.mjs).
 export function fixtureClient(): CcusageClient {
   return {
-    sessions: async () => ({ ok: true, data: parseSessionReport(readFixture("session.json")) }),
+    sessions: async (since) => ({
+      ok: true,
+      data: parseSessionReport(readFixture(since ? `session-since-${since}.json` : "session.json")),
+    }),
     daily: async () => ({ ok: true, data: parseDailyReport(readFixture("daily.json")) }),
     version: async () => "20.1.3",
   };

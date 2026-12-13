@@ -1,0 +1,322 @@
+{
+  "session": [
+    {
+      "agent": "codex",
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 7000,
+      "inputTokens": 4000,
+      "metadata": {
+        "lastActivity": "2026-12-04T08:00:06.000Z",
+        "reasoningOutputTokens": 100
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 7000,
+          "cost": 0.014525,
+          "inputTokens": 4000,
+          "modelName": "gpt-5.3-codex",
+          "outputTokens": 450
+        }
+      ],
+      "modelsUsed": [
+        "gpt-5.3-codex"
+      ],
+      "outputTokens": 450,
+      "period": "2026/12/04/rollout-2026-12-04T08-00-00-0199aaaa-bbbb-7ccc-8ddd-eeeeeeeeeeee",
+      "totalCost": 0.014525,
+      "totalTokens": 11450
+    },
+    {
+      "agent": "opencode",
+      "cacheCreationTokens": 800,
+      "cacheReadTokens": 1600,
+      "inputTokens": 1350,
+      "metadata": {
+        "lastActivity": "2026-12-05T09:00:31.000Z"
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 800,
+          "cacheReadTokens": 1600,
+          "cost": 0.01338,
+          "inputTokens": 1350,
+          "modelName": "claude-sonnet-4-6",
+          "outputTokens": 390
+        }
+      ],
+      "modelsUsed": [
+        "claude-sonnet-4-6"
+      ],
+      "outputTokens": 390,
+      "period": "ses_fixtureAAAA",
+      "totalCost": 0.01338,
+      "totalTokens": 4140
+    },
+    {
+      "agent": "claude",
+      "cacheCreationTokens": 900,
+      "cacheReadTokens": 0,
+      "inputTokens": 2405,
+      "metadata": {
+        "lastActivity": "2026-12-02T09:06:00.000Z"
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 900,
+          "cacheReadTokens": 0,
+          "cost": 0.009125000000000001,
+          "inputTokens": 400,
+          "modelName": "claude-opus-4-8",
+          "outputTokens": 60
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 0,
+          "cost": 0.0031416,
+          "inputTokens": 2005,
+          "modelName": "deepseek-v4-pro",
+          "outputTokens": 125
+        }
+      ],
+      "modelsUsed": [
+        "claude-opus-4-8",
+        "deepseek-v4-pro"
+      ],
+      "outputTokens": 185,
+      "period": "22222222-2222-4222-8222-222222222222",
+      "totalCost": 0.0122666,
+      "totalTokens": 3490
+    },
+    {
+      "agent": "claude",
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 0,
+      "inputTokens": 700,
+      "metadata": {
+        "lastActivity": "2026-12-04T15:00:09.000Z"
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 0,
+          "cost": 0.007350000000000001,
+          "inputTokens": 700,
+          "modelName": "claude-sonnet-4-6",
+          "outputTokens": 350
+        }
+      ],
+      "modelsUsed": [
+        "claude-sonnet-4-6"
+      ],
+      "outputTokens": 350,
+      "period": "55555555-5555-4555-8555-555555555555",
+      "totalCost": 0.007350000000000001,
+      "totalTokens": 1050
+    },
+    {
+      "agent": "claude",
+      "cacheCreationTokens": 350,
+      "cacheReadTokens": 4200,
+      "inputTokens": 435,
+      "metadata": {
+        "lastActivity": "2026-12-01T10:01:05.000Z"
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 350,
+          "cacheReadTokens": 3700,
+          "cost": 0.005212500000000001,
+          "inputTokens": 130,
+          "modelName": "claude-sonnet-4-6",
+          "outputTokens": 160
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 500,
+          "cost": 0.000655,
+          "inputTokens": 305,
+          "modelName": "claude-haiku-4-5",
+          "outputTokens": 60
+        }
+      ],
+      "modelsUsed": [
+        "claude-sonnet-4-6",
+        "claude-haiku-4-5"
+      ],
+      "outputTokens": 220,
+      "period": "11111111-1111-4111-8111-111111111111",
+      "totalCost": 0.005867500000000001,
+      "totalTokens": 5205
+    },
+    {
+      "agent": "openclaw",
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 3900,
+      "inputTokens": 8100,
+      "metadata": {
+        "lastActivity": "2026-12-06T12:00:05.000Z"
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 3900,
+          "cost": 0.0027469999999999994,
+          "inputTokens": 8100,
+          "modelName": "[openclaw] gemini-2.5-flash",
+          "outputTokens": 80
+        }
+      ],
+      "modelsUsed": [
+        "[openclaw] gemini-2.5-flash"
+      ],
+      "outputTokens": 80,
+      "period": "77777777-7777-4777-8777-777777777777",
+      "totalCost": 0.0027469999999999994,
+      "totalTokens": 12080
+    },
+    {
+      "agent": "openclaw",
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 3900,
+      "inputTokens": 8100,
+      "metadata": {
+        "lastActivity": "2026-12-05T12:00:05.000Z"
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 3900,
+          "cost": 0.0027469999999999994,
+          "inputTokens": 8100,
+          "modelName": "[openclaw] gemini-2.5-flash",
+          "outputTokens": 80
+        }
+      ],
+      "modelsUsed": [
+        "[openclaw] gemini-2.5-flash"
+      ],
+      "outputTokens": 80,
+      "period": "88888888-8888-4888-8888-888888888888",
+      "totalCost": 0.0027469999999999994,
+      "totalTokens": 12080
+    },
+    {
+      "agent": "opencode",
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 0,
+      "inputTokens": 500,
+      "metadata": {
+        "lastActivity": "2026-12-04T09:00:01.000Z"
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 0,
+          "cost": 0.0022500000000000003,
+          "inputTokens": 500,
+          "modelName": "claude-sonnet-4-6",
+          "outputTokens": 50
+        }
+      ],
+      "modelsUsed": [
+        "claude-sonnet-4-6"
+      ],
+      "outputTokens": 50,
+      "period": "ses_fixtureCCCC",
+      "totalCost": 0.0022500000000000003,
+      "totalTokens": 550
+    },
+    {
+      "agent": "claude",
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 0,
+      "inputTokens": 1850,
+      "metadata": {
+        "lastActivity": "2026-12-04T16:00:12.000Z"
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreation1hTokens": 0,
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 0,
+          "cost": 0.0018150000000000002,
+          "inputTokens": 1850,
+          "modelName": "deepseek-v4-pro",
+          "outputTokens": 300
+        }
+      ],
+      "modelsUsed": [
+        "deepseek-v4-pro"
+      ],
+      "outputTokens": 300,
+      "period": "66666666-6666-4666-8666-666666666666",
+      "totalCost": 0.0018150000000000002,
+      "totalTokens": 2150
+    },
+    {
+      "agent": "claude",
+      "cacheCreationTokens": 300,
+      "cacheReadTokens": 0,
+      "inputTokens": 50,
+      "metadata": {
+        "lastActivity": "2026-12-03T12:00:03.000Z"
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 300,
+          "cacheReadTokens": 0,
+          "cost": 0.0016500000000000002,
+          "inputTokens": 50,
+          "modelName": "claude-sonnet-4-6",
+          "outputTokens": 25
+        }
+      ],
+      "modelsUsed": [
+        "claude-sonnet-4-6"
+      ],
+      "outputTokens": 25,
+      "period": "44444444-4444-4444-8444-444444444444",
+      "totalCost": 0.0016500000000000002,
+      "totalTokens": 375
+    },
+    {
+      "agent": "claude",
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 0,
+      "inputTokens": 2500,
+      "metadata": {
+        "lastActivity": "2026-12-05T08:00:05.000Z"
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 0,
+          "cost": 0,
+          "inputTokens": 2500,
+          "missingPricing": true,
+          "modelName": "mystery-local-7b",
+          "outputTokens": 400
+        }
+      ],
+      "modelsUsed": [
+        "mystery-local-7b"
+      ],
+      "outputTokens": 400,
+      "period": "99999999-9999-4999-8999-999999999999",
+      "totalCost": 0,
+      "totalTokens": 2900
+    }
+  ],
+  "totals": {
+    "cacheCreationTokens": 2350,
+    "cacheReadTokens": 20600,
+    "inputTokens": 29990,
+    "outputTokens": 2530,
+    "totalCost": 0.0645981,
+    "totalTokens": 55470,
+    "unpricedModels": [
+      "mystery-local-7b"
+    ]
+  }
+}

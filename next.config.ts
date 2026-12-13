@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
   outputFileTracingExcludes: {
     "/**": [
       "./.claude/**",
+      "./.demo/**",
       "./app/**",
       "./docs/**",
       "./fixtures/**",

@@ -1,9 +1,13 @@
 {
   "name": "@paragchirde/agentsessions",
   "version": "0.1.0",
-  "description": "A local studio to browse, resume, and switch models on your Claude Code sessions \u2014 with usage analytics and one-command launch.",
+  "description": "Browse, resume and cost every coding-agent session on your machine (Claude Code, Codex, OpenCode, OpenClaw), with ccusage-accurate spend analytics. Runs locally.",
   "keywords": [
     "claude-code",
+    "codex",
+    "opencode",
+    "ccusage",
+    "token-usage",
     "claude",
     "ai",
     "agent",

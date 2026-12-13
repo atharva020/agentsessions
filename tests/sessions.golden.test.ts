@@ -35,16 +35,12 @@ describe("all agents", () => {
 });
 
 describe("analytics", () => {
-  it("joins sessions to ccusage usage", async () => {
+  it("joins sessions to ccusage usage for one period", async () => {
     const a = await getAnalytics(7, {
       adapters: fixtureAdapters(),
       client: fixtureClient(),
-      now: new Date("2026-12-05T12:00:00Z"),
+      now: new Date("2026-12-07T12:00:00Z"),
     });
-    // A year of days for the weekly/monthly views; its tail is the window.
-    const { history, ...view } = a;
-    expect(history).toHaveLength(366);
-    expect(history.slice(-7)).toEqual(view.byDay);
-    expect(view).toMatchSnapshot();
+    expect(a).toMatchSnapshot();
   });
 });

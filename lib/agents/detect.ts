@@ -18,7 +18,7 @@ export type DetectedAgent = {
   label: string;
   support: SupportLevel;
   detected: boolean;
-  location: string; // where we looked (first match, or the default path)
+  location: string; // where we looked (first match, or the default path), with ~ for home
   note?: string;
 };
 
@@ -95,6 +95,11 @@ async function exists(p: string): Promise<boolean> {
   }
 }
 
+// Paths are shown on screen; "~/.codex" reads better than the full home path.
+function tildify(p: string, home: string): string {
+  return p === home || p.startsWith(home + path.sep) ? `~${p.slice(home.length)}` : p;
+}
+
 export async function detectAgents(
   env: Record<string, string | undefined> = process.env,
   home = os.homedir(),
@@ -114,7 +119,7 @@ export async function detectAgents(
         label: p.label,
         support: p.support,
         detected: found !== null,
-        location: found ?? paths[0],
+        location: tildify(found ?? paths[0], home),
         ...(p.note ? { note: p.note } : {}),
       };
     }),

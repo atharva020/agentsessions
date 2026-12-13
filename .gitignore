@@ -42,3 +42,6 @@ next-env.d.ts
 
 # npx cache if the fixtures oracle ever writes into the fake HOME
 /fixtures/home/.npm/
+
+# synthetic demo data (scripts/demo-home.mjs)
+/.demo/

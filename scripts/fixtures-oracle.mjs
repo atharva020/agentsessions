@@ -32,6 +32,8 @@ const env = {
 const reports = {
   "session.json": ["session", "--json", "--offline"],
   "daily.json": ["daily", "--json", "--by-agent", "--offline"],
+  // The Analytics period filter: ccusage cuts each session to the window.
+  "session-since-2026-12-01.json": ["session", "--json", "--offline", "--since", "20261201"],
 };
 
 for (const [file, args] of Object.entries(reports)) {

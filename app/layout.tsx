@@ -1,20 +1,13 @@
-import type { Metadata } from "next";
-import { Cormorant_Garamond, Inter, JetBrains_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Inter, JetBrains_Mono } from "next/font/google";
+import { SiteNav } from "./components/site-nav";
+import { Toaster } from "./components/ui-client";
 import "./globals.css";
 
-// Display serif (Copernicus / Tiempos substitute) — used only for headlines.
-const cormorant = Cormorant_Garamond({
-  variable: "--font-cormorant",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  display: "swap",
-});
-
-// Humanist body sans (StyreneB substitute).
+// One sans for everything (variable weight), one mono for commands and ids.
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
   display: "swap",
 });
 
@@ -26,9 +19,15 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AgentSessions",
-  description:
-    "Browse, resume and cost your coding-agent sessions: Claude Code, Codex, OpenCode and more",
+  title: { default: "AgentSessions", template: "%s · AgentSessions" },
+  description: "Browse, resume and cost your coding-agent sessions: Claude Code, Codex, OpenCode and more",
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f7f6f3" },
+    { media: "(prefers-color-scheme: dark)", color: "#131210" },
+  ],
 };
 
 export default function RootLayout({
@@ -37,11 +36,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      suppressHydrationWarning
-      className={`${cormorant.variable} ${inter.variable} ${jetbrainsMono.variable} h-full`}
-    >
+    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${jetbrainsMono.variable} h-full`}>
       <head>
         {/* Apply the saved/system theme before first paint to avoid a flash. */}
         <script
@@ -50,7 +45,11 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        <SiteNav />
+        {children}
+        <Toaster />
+      </body>
     </html>
   );
 }
