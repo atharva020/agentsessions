@@ -1,0 +1,238 @@
+{
+  "daily": [
+    {
+      "agent": "all",
+      "agents": [
+        {
+          "agent": "claude",
+          "cacheCreationTokens": 350,
+          "cacheReadTokens": 4200,
+          "inputTokens": 435,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 350,
+              "cacheReadTokens": 3700,
+              "cost": 0.005212500000000001,
+              "inputTokens": 130,
+              "modelName": "claude-sonnet-4-6",
+              "outputTokens": 160
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 500,
+              "cost": 0.000655,
+              "inputTokens": 305,
+              "modelName": "claude-haiku-4-5",
+              "outputTokens": 60
+            }
+          ],
+          "modelsUsed": [
+            "claude-sonnet-4-6",
+            "claude-haiku-4-5"
+          ],
+          "outputTokens": 220,
+          "totalCost": 0.005867500000000001,
+          "totalTokens": 5205
+        }
+      ],
+      "cacheCreationTokens": 350,
+      "cacheReadTokens": 4200,
+      "inputTokens": 435,
+      "metadata": {
+        "agents": [
+          "claude"
+        ]
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 350,
+          "cacheReadTokens": 3700,
+          "cost": 0.005212500000000001,
+          "inputTokens": 130,
+          "modelName": "claude-sonnet-4-6",
+          "outputTokens": 160
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 500,
+          "cost": 0.000655,
+          "inputTokens": 305,
+          "modelName": "claude-haiku-4-5",
+          "outputTokens": 60
+        }
+      ],
+      "modelsUsed": [
+        "claude-haiku-4-5",
+        "claude-sonnet-4-6"
+      ],
+      "outputTokens": 220,
+      "period": "2026-12-01",
+      "totalCost": 0.005867500000000001,
+      "totalTokens": 5205
+    },
+    {
+      "agent": "all",
+      "agents": [
+        {
+          "agent": "claude",
+          "cacheCreationTokens": 900,
+          "cacheReadTokens": 0,
+          "inputTokens": 400,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 900,
+              "cacheReadTokens": 0,
+              "cost": 0.009125000000000001,
+              "inputTokens": 400,
+              "modelName": "claude-opus-4-8",
+              "outputTokens": 60
+            }
+          ],
+          "modelsUsed": [
+            "claude-opus-4-8"
+          ],
+          "outputTokens": 60,
+          "totalCost": 0.009125000000000001,
+          "totalTokens": 1360
+        }
+      ],
+      "cacheCreationTokens": 900,
+      "cacheReadTokens": 0,
+      "inputTokens": 400,
+      "metadata": {
+        "agents": [
+          "claude"
+        ]
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 900,
+          "cacheReadTokens": 0,
+          "cost": 0.009125000000000001,
+          "inputTokens": 400,
+          "modelName": "claude-opus-4-8",
+          "outputTokens": 60
+        }
+      ],
+      "modelsUsed": [
+        "claude-opus-4-8"
+      ],
+      "outputTokens": 60,
+      "period": "2026-12-02",
+      "totalCost": 0.009125000000000001,
+      "totalTokens": 1360
+    },
+    {
+      "agent": "all",
+      "agents": [
+        {
+          "agent": "claude",
+          "cacheCreationTokens": 300,
+          "cacheReadTokens": 0,
+          "inputTokens": 50,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 300,
+              "cacheReadTokens": 0,
+              "cost": 0.0016500000000000002,
+              "inputTokens": 50,
+              "modelName": "claude-sonnet-4-6",
+              "outputTokens": 25
+            }
+          ],
+          "modelsUsed": [
+            "claude-sonnet-4-6"
+          ],
+          "outputTokens": 25,
+          "totalCost": 0.0016500000000000002,
+          "totalTokens": 375
+        }
+      ],
+      "cacheCreationTokens": 300,
+      "cacheReadTokens": 0,
+      "inputTokens": 50,
+      "metadata": {
+        "agents": [
+          "claude"
+        ]
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 300,
+          "cacheReadTokens": 0,
+          "cost": 0.0016500000000000002,
+          "inputTokens": 50,
+          "modelName": "claude-sonnet-4-6",
+          "outputTokens": 25
+        }
+      ],
+      "modelsUsed": [
+        "claude-sonnet-4-6"
+      ],
+      "outputTokens": 25,
+      "period": "2026-12-03",
+      "totalCost": 0.0016500000000000002,
+      "totalTokens": 375
+    },
+    {
+      "agent": "all",
+      "agents": [
+        {
+          "agent": "codex",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 7000,
+          "inputTokens": 4000,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 7000,
+              "cost": 0.014525,
+              "inputTokens": 4000,
+              "modelName": "gpt-5.3-codex",
+              "outputTokens": 450
+            }
+          ],
+          "modelsUsed": [
+            "gpt-5.3-codex"
+          ],
+          "outputTokens": 450,
+          "totalCost": 0.014525,
+          "totalTokens": 11450
+        }
+      ],
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 7000,
+      "inputTokens": 4000,
+      "metadata": {
+        "agents": [
+          "codex"
+        ]
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 7000,
+          "cost": 0.014525,
+          "inputTokens": 4000,
+          "modelName": "gpt-5.3-codex",
+          "outputTokens": 450
+        }
+      ],
+      "modelsUsed": [
+        "gpt-5.3-codex"
+      ],
+      "outputTokens": 450,
+      "period": "2026-12-04",
+      "totalCost": 0.014525,
+      "totalTokens": 11450
+    }
+  ],
+  "totals": {
+    "cacheCreationTokens": 1550,
+    "cacheReadTokens": 11200,
+    "inputTokens": 4885,
+    "outputTokens": 755,
+    "totalCost": 0.031167500000000004,
+    "totalTokens": 18390
+  }
+}

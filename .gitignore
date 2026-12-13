@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# npx cache if the fixtures oracle ever writes into the fake HOME
+/fixtures/home/.npm/

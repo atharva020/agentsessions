@@ -251,10 +251,13 @@ async function parseSessionFile(
   };
 }
 
-export async function listSessions(): Promise<SessionSummary[]> {
+// `projectsDir` is overridable so tests can point the parser at fixtures.
+export async function listSessions(
+  projectsDir = PROJECTS_DIR,
+): Promise<SessionSummary[]> {
   let dirs: string[];
   try {
-    dirs = await fs.readdir(PROJECTS_DIR);
+    dirs = await fs.readdir(projectsDir);
   } catch {
     return []; // ~/.claude/projects doesn't exist yet
   }
@@ -263,7 +266,7 @@ export async function listSessions(): Promise<SessionSummary[]> {
 
   await Promise.all(
     dirs.map(async (dirKey) => {
-      const dirPath = path.join(PROJECTS_DIR, dirKey);
+      const dirPath = path.join(projectsDir, dirKey);
       let entries: string[];
       try {
         const stat = await fs.stat(dirPath);
@@ -287,8 +290,10 @@ export async function listSessions(): Promise<SessionSummary[]> {
   return summaries;
 }
 
-export async function listProjectGroups(): Promise<ProjectGroup[]> {
-  const sessions = await listSessions();
+export async function listProjectGroups(
+  projectsDir = PROJECTS_DIR,
+): Promise<ProjectGroup[]> {
+  const sessions = await listSessions(projectsDir);
   const byProject = new Map<string, ProjectGroup>();
 
   for (const s of sessions) {
@@ -366,8 +371,11 @@ function localDay(iso: string): string {
   return `${y}-${m}-${day}`;
 }
 
-export async function getAnalytics(days = 30): Promise<Analytics> {
-  const sessions = await listSessions();
+export async function getAnalytics(
+  days = 30,
+  projectsDir = PROJECTS_DIR,
+): Promise<Analytics> {
+  const sessions = await listSessions(projectsDir);
 
   const totals = {
     input: 0,
