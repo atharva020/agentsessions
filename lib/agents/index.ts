@@ -24,5 +24,9 @@ export async function listAllSessions(
   const results = await Promise.all(
     adapters.map((a) => a.listSessions().catch(() => [] as SessionSummary[])),
   );
-  return results.flat().sort((a, b) => b.modifiedAt - a.modifiedAt);
+  // Newest first; ties (e.g. files checked out together) break by id so the
+  // order never depends on filesystem timing.
+  return results
+    .flat()
+    .sort((a, b) => b.modifiedAt - a.modifiedAt || a.agent.localeCompare(b.agent) || a.id.localeCompare(b.id));
 }

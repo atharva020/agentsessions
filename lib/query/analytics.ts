@@ -91,9 +91,10 @@ function add(into: Costed, tokens: TokenStats, cost: number | null) {
   into.cost = addCost(into.cost, cost);
 }
 
-// Rank by cost when there is any, otherwise by token volume.
-function byCostThenTokens(a: Costed, b: Costed): number {
-  return (b.cost ?? -1) - (a.cost ?? -1) || b.total - a.total;
+// Rank by cost when there is any, then by token volume, then by name so ties
+// always come out in the same order.
+function byCostThenTokens<T extends Costed>(name: (r: T) => string) {
+  return (a: T, b: T) => (b.cost ?? -1) - (a.cost ?? -1) || b.total - a.total || name(a).localeCompare(name(b));
 }
 
 export function buildAnalytics(
@@ -249,11 +250,13 @@ export function buildAnalytics(
     unpricedModels: usage.unpricedModels,
     period,
     cacheHitRate: prompt > 0 ? totals.tokens.cacheRead / prompt : null,
-    byModel: [...models.values()].sort(byCostThenTokens),
-    byAgent: [...agents.values()].sort(byCostThenTokens),
-    byProject: [...projects.values()].sort(byCostThenTokens),
-    byBranch: [...branches.values()].sort(byCostThenTokens),
-    byTool: [...tools.entries()].map(([tool, count]) => ({ tool, count })).sort((a, b) => b.count - a.count),
+    byModel: [...models.values()].sort(byCostThenTokens((r) => r.model)),
+    byAgent: [...agents.values()].sort(byCostThenTokens((r) => r.agent)),
+    byProject: [...projects.values()].sort(byCostThenTokens((r) => r.key)),
+    byBranch: [...branches.values()].sort(byCostThenTokens((r) => `${r.projectPath}\u0000${r.branch}`)),
+    byTool: [...tools.entries()]
+      .map(([tool, count]) => ({ tool, count }))
+      .sort((a, b) => b.count - a.count || a.tool.localeCompare(b.tool)),
     byDay,
     history,
   };

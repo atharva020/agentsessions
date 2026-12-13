@@ -15,7 +15,11 @@ describe("all agents", () => {
   });
 
   it("groups sessions by project across agents", async () => {
-    const groups = await listProjectGroups(fixtureAdapters());
+    // Groups are ordered by file mtime, which a fresh checkout makes
+    // arbitrary; snapshot them by path instead.
+    const groups = (await listProjectGroups(fixtureAdapters())).sort((a, b) =>
+      a.projectPath.localeCompare(b.projectPath),
+    );
     expect(
       groups.map((g) => ({
         projectPath: g.projectPath,

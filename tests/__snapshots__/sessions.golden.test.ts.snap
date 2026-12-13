@@ -3,6 +3,12 @@
 exports[`all agents > groups sessions by project across agents 1`] = `
 [
   {
+    "projectPath": "/tmp/claw-workspace",
+    "sessions": [
+      "openclaw:77777777-7777-4777-8777-777777777777",
+    ],
+  },
+  {
     "projectPath": "/tmp/demo-app",
     "sessions": [
       "claude:11111111-1111-4111-8111-111111111111",
@@ -21,12 +27,6 @@ exports[`all agents > groups sessions by project across agents 1`] = `
       "claude:99999999-9999-4999-8999-999999999999",
       "codex:0199bbbb-bbbb-7bbb-8bbb-bbbbbbbbbbbb",
       "opencode:ses_fixtureBBBB",
-    ],
-  },
-  {
-    "projectPath": "/tmp/claw-workspace",
-    "sessions": [
-      "openclaw:77777777-7777-4777-8777-777777777777",
     ],
   },
 ]
@@ -1087,19 +1087,11 @@ exports[`analytics > joins sessions to ccusage usage 1`] = `
     },
     {
       "count": 1,
-      "tool": "cron",
-    },
-    {
-      "count": 1,
-      "tool": "shell",
-    },
-    {
-      "count": 1,
       "tool": "apply_patch",
     },
     {
       "count": 1,
-      "tool": "Edit",
+      "tool": "bash",
     },
     {
       "count": 1,
@@ -1107,11 +1099,15 @@ exports[`analytics > joins sessions to ccusage usage 1`] = `
     },
     {
       "count": 1,
-      "tool": "exec_command",
+      "tool": "cron",
     },
     {
       "count": 1,
-      "tool": "Task",
+      "tool": "Edit",
+    },
+    {
+      "count": 1,
+      "tool": "exec_command",
     },
     {
       "count": 1,
@@ -1119,7 +1115,11 @@ exports[`analytics > joins sessions to ccusage usage 1`] = `
     },
     {
       "count": 1,
-      "tool": "bash",
+      "tool": "shell",
+    },
+    {
+      "count": 1,
+      "tool": "Task",
     },
   ],
   "cacheHitRate": 0.4052308685824992,

@@ -46,7 +46,7 @@ export function groupByProject(sessions: SessionSummary[]): ProjectGroup[] {
   }
 
   const groups = [...byProject.values()];
-  groups.sort((a, b) => b.lastActivity - a.lastActivity);
+  groups.sort((a, b) => b.lastActivity - a.lastActivity || a.projectPath.localeCompare(b.projectPath));
   return groups;
 }
 
