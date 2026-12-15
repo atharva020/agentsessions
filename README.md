@@ -87,6 +87,43 @@ One period control (7 days, 30 days, 90 days, 12 months or all time) scopes ever
 
 Models that ccusage has no price for are listed, counted in tokens, and left out of cost totals rather than counted as free. Colors keep one meaning per agent and are checked for color-blind separation and contrast in light and dark mode. Every chart has hover and keyboard tooltips, and its values are also in a data table or printed labels.
 
+## Budgets
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/budgets-dark.png">
+  <img alt="The Budgets page: a monthly budget for all agents forecast to go $8.97 over around Dec 30, a daily Claude Code budget past its 70% warning with the last two weeks of daily spend against the limit, and weekly and monthly project budgets on track" src="docs/screenshots/budgets-light.png">
+</picture>
+
+Set a dollar limit per day, week or month on everything, one agent, one project or one client (clients come from `clients.json`, see [Privacy](#privacy)). Each budget shows:
+
+- **What's spent this period**, and how much is left per day for the days remaining.
+- **A forecast for the period's end**: the period so far plus your average for each remaining weekday over the last four weeks. If it's heading over, you see by how much and roughly the day it would run out.
+- **A burn-up chart** of spend against the limit. Daily budgets show the last two weeks instead, so you can see how often that limit would have been crossed.
+- **A status**: on track, forecast over, past the warning level (80% unless you change it), or over.
+
+The editor shows each scope's typical spend for the period you pick and suggests a round limit from it. Budgets are saved in `~/.agentsessions/budgets.json`.
+
+### In your status line
+
+Budgets also show under the prompt in Claude Code:
+
+```text
+session $0.42 · today $4.10 · storefront 28% of $50/mo · All agents 50% of $90/mo → $99
+```
+
+The line shows the session's cost, today's spend, the budget for the project you're in, and whichever other budget is closest to its limit. A budget turns amber at its warning level or when its forecast (`→`) is over, and red once it's over. To set it up:
+
+```bash
+npm i -g @paragchirde/agentsessions
+```
+
+```jsonc
+// ~/.claude/settings.json
+"statusLine": { "type": "command", "command": "agentsessions statusline" }
+```
+
+The status line prints from a snapshot in about 50ms, so it never slows the agent down. The snapshot is refreshed in the background: every two minutes while the app is running, every ten minutes otherwise. `agentsessions budgets` prints every budget in a terminal.
+
 ## Export
 
 Token and cost totals per day, agent, model, project and branch, as CSV or JSON, for client billing or a team roll-up. Download them from the **Export** menu on the Analytics page (it covers the selected period), or from a terminal:
@@ -107,6 +144,8 @@ It starts a local server on `127.0.0.1` and opens your browser. Requires **Node 
 agentsessions --port 4317        # choose a port (default 4317)
 agentsessions --no-open          # don't open the browser
 agentsessions --online-pricing   # fetch current prices instead of ccusage's built-in table
+agentsessions budgets            # every budget's spend and forecast, in the terminal
+agentsessions statusline         # for Claude Code's statusLine setting (see Budgets)
 ```
 
 ### Supported agents
@@ -126,6 +165,7 @@ The Analytics page lists which of these it found on your machine. Notes on each 
 
 - Session logs are read from disk and never leave your machine. The server binds to `127.0.0.1`.
 - ccusage runs with its telemetry **disabled** and with `--offline` pricing (its built-in LiteLLM price table) unless you pass `--online-pricing`.
+- Budgets and the status-line snapshot are files in `~/.agentsessions/`. The app only accepts budget changes from its own pages.
 - Launch and resume generate commands for you to copy. AgentSessions never runs them and never handles your credentials. Custom model profiles stay in your browser.
 - The export contains only these fields: `day, agent, model, client, project, branch, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, cost`. No prompts, code, titles or file paths. Projects appear as a salted hash unless you name them:
 

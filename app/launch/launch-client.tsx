@@ -9,7 +9,7 @@ import { buildCommand, PERMISSION_MODES, type ModelInfo, type Provider } from "@
 import { formatCompact, relativeTime } from "@/lib/format";
 import { K_CUSTOM, K_OVR, K_RECENT, useHydrated, useStoredJSON, type Override } from "@/lib/profile-store";
 import { CheckIcon, PencilIcon, PlusIcon, ResetIcon, TrashIcon } from "../components/icons";
-import { Badge, buttonClass, cx, Skeleton } from "../components/ui";
+import { Badge, buttonClass, cx, Field, fieldClass, Skeleton } from "../components/ui";
 import { copyText, CopyButton, Dialog } from "../components/ui-client";
 import { CommandBlock } from "../session-detail";
 
@@ -41,10 +41,8 @@ type Recent = {
 
 const CUSTOM = "__custom_path__";
 
-const fieldCls =
-  "w-full rounded-lg border border-hairline bg-surface px-3 text-[13.5px] text-ink shadow-card placeholder:text-muted-soft focus:border-ink/30 focus:outline-none focus:ring-[3px] focus:ring-ink/[0.07] disabled:opacity-60";
-const selectCls = `${fieldCls} h-9`;
-const inputCls = `${fieldCls} h-9`;
+const selectCls = `${fieldClass} h-9`;
+const inputCls = `${fieldClass} h-9`;
 
 export function LaunchClient({
   discovered,
@@ -222,7 +220,7 @@ export function LaunchClient({
                 onChange={(e) => setPrompt(e.target.value)}
                 rows={3}
                 placeholder="What do you want to start working on?"
-                className={cx(fieldCls, "resize-y py-2 leading-[1.5]")}
+                className={cx(fieldClass, "resize-y py-2 leading-[1.5]")}
               />
             </label>
           </div>
@@ -600,14 +598,5 @@ function ProfileEditor({
         </label>
       </div>
     </Dialog>
-  );
-}
-
-function Field({ label, wide = false, children }: { label: string; wide?: boolean; children: React.ReactNode }) {
-  return (
-    <label className={cx("block", wide && "sm:col-span-2")}>
-      <span className="mb-1.5 block text-[12.5px] font-medium text-body-strong">{label}</span>
-      {children}
-    </label>
   );
 }

@@ -375,4 +375,24 @@ for (let offset = DAYS - 1; offset >= 0; offset--) {
   }
 }
 db.close();
+
+// A few budgets for the Budgets page and the status line.
+const budgetsDir = path.join(outDir, ".agentsessions");
+mkdirSync(budgetsDir, { recursive: true });
+const project = (name) => ({ kind: "project", path: `/Users/demo/code/${name}`, name });
+writeFileSync(
+  path.join(budgetsDir, "budgets.json"),
+  JSON.stringify(
+    {
+      budgets: [
+        { id: "all-month", scope: { kind: "all" }, period: "month", amount: 90, warnAt: 80 },
+        { id: "claude-day", scope: { kind: "agent", agent: "claude" }, period: "day", amount: 5, warnAt: 70 },
+        { id: "storefront-week", scope: project("storefront"), period: "week", amount: 15, warnAt: 80 },
+        { id: "infra-month", scope: project("infra"), period: "month", amount: 20, warnAt: 80 },
+      ],
+    },
+    null,
+    2,
+  ) + "\n",
+);
 console.log(`✓ ${sessions} sessions over ${DAYS} days → ${outDir}`);

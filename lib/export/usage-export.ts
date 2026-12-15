@@ -52,7 +52,7 @@ const FIELDS = ["input", "output", "cacheRead", "cacheWrite"] as const;
 
 // Relative per-token cost of each token type (Anthropic's ratios), used only
 // to apportion one session's cost across the days it ran.
-const COST_WEIGHT: TokenStats = { input: 1, output: 5, cacheRead: 0.1, cacheWrite: 1.25 };
+export const COST_WEIGHT: TokenStats = { input: 1, output: 5, cacheRead: 0.1, cacheWrite: 1.25 };
 
 // Split an integer total across weights so the parts sum back exactly.
 export function splitInt(total: number, weights: number[]): number[] {
@@ -77,7 +77,7 @@ export function splitInt(total: number, weights: number[]): number[] {
 // Which days a session's usage of one model fell on, from our own parse.
 // Falls back to the session's days for any model (model names can differ
 // between ccusage and the agent's logs), then to its last activity.
-function daysFor(s: SessionSummary | undefined, model: string, lastActivity: string | null): DailyModelUsage[] {
+export function daysFor(s: SessionSummary | undefined, model: string, lastActivity: string | null): DailyModelUsage[] {
   if (s) {
     const exact = s.daily.filter((d) => d.model === model);
     if (exact.length) return exact;

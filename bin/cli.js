@@ -3,8 +3,9 @@
 
 // Launcher for `npx agentsessions`: boots the pre-built standalone Next server
 // bound to localhost, then opens the browser once it's responding.
-// `agentsessions export` boots the same server headless, saves the usage
-// export, and exits.
+// `agentsessions export` and `agentsessions budgets` ask the running app when
+// there is one, otherwise boot the same server headless, and exit.
+// `agentsessions statusline` prints from a cached snapshot (bin/statusline.js).
 
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
@@ -13,7 +14,8 @@ const http = require("node:http");
 const net = require("node:net");
 
 const args = process.argv.slice(2);
-const command = args[0] === "export" ? "export" : "serve";
+const COMMANDS = ["export", "budgets", "statusline"];
+const command = COMMANDS.includes(args[0]) ? args[0] : "serve";
 
 function flag(name, fallback) {
   const i = args.indexOf(name);
@@ -28,6 +30,8 @@ if (args.includes("-h") || args.includes("--help")) {
     npx agentsessions [--port <n>] [--no-open] [--online-pricing]
     npx agentsessions export [--format csv|json] [--since YYYY-MM-DD]
                              [--until YYYY-MM-DD] [--out <file>]
+    npx agentsessions budgets [--json]
+    npx agentsessions statusline
 
   Options:
     --port <n>         Port to listen on (default 4317)
@@ -37,6 +41,13 @@ if (args.includes("-h") || args.includes("--help")) {
 
   export writes token and cost totals per day, agent, model, project and
   branch (no prompts, code or paths) to --out, or to stdout.
+
+  budgets prints every budget with its spend and forecast for this period.
+
+  statusline is for Claude Code's statusLine setting in ~/.claude/settings.json:
+    "statusLine": { "type": "command", "command": "agentsessions statusline" }
+  It prints today's spend and your budgets from a snapshot refreshed in the
+  background, so it adds no delay to the agent.
 `);
   process.exit(0);
 }
@@ -44,7 +55,7 @@ if (args.includes("-h") || args.includes("--help")) {
 // node:sqlite (OpenCode sessions) and zstd (compressed Codex logs) need
 // Node 22.15+. Everything else still works on older runtimes.
 const [major, minor] = process.versions.node.split(".").map(Number);
-if (major < 22 || (major === 22 && minor < 15)) {
+if (command !== "statusline" && (major < 22 || (major === 22 && minor < 15))) {
   console.warn(
     `  ! Node ${process.versions.node}: OpenCode sessions and compressed Codex logs need Node 22.15 or newer.`,
   );
@@ -125,11 +136,50 @@ function openBrowser(target) {
   }
 }
 
+// While the app runs, other commands use it instead of booting their own
+// server: cache/server.json says where it is.
+const stateDir = () =>
+  (process.env.AGENTSESSIONS_HOME && process.env.AGENTSESSIONS_HOME.trim()) ||
+  path.join(require("node:os").homedir(), ".agentsessions");
+const serverFile = () => path.join(stateDir(), "cache", "server.json");
+
+function announceServer(port) {
+  try {
+    fs.mkdirSync(path.dirname(serverFile()), { recursive: true });
+    fs.writeFileSync(serverFile(), JSON.stringify({ port: Number(port), pid: process.pid }) + "\n");
+  } catch {
+    /* other commands will boot their own server */
+  }
+}
+
+function forgetServer() {
+  try {
+    const s = JSON.parse(fs.readFileSync(serverFile(), "utf8"));
+    if (s.pid === process.pid) fs.rmSync(serverFile());
+  } catch {
+    /* already gone */
+  }
+}
+
+function runningServer() {
+  try {
+    const s = JSON.parse(fs.readFileSync(serverFile(), "utf8"));
+    process.kill(s.pid, 0); // throws if that process is gone
+    return `http://${host}:${s.port}`;
+  } catch {
+    return null;
+  }
+}
+
 function serve() {
   const port = flag("--port", process.env.PORT || "4317");
   const url = `http://${host}:${port}`;
   const server = startServer(port, "inherit");
-  server.on("exit", (code) => process.exit(code ?? 0));
+  announceServer(port);
+  server.on("exit", (code) => {
+    forgetServer();
+    process.exit(code ?? 0);
+  });
   process.on("SIGINT", () => server.kill("SIGINT"));
   process.on("SIGTERM", () => server.kill("SIGTERM"));
 
@@ -137,6 +187,46 @@ function serve() {
 
   if (!args.includes("--no-open")) {
     waitFor(url, 15000).then(() => openBrowser(url), () => {});
+  }
+}
+
+function get(url) {
+  return new Promise((resolve, reject) => {
+    http
+      .get(url, (res) => {
+        const chunks = [];
+        res.on("data", (c) => chunks.push(c));
+        res.on("end", () => {
+          const text = Buffer.concat(chunks).toString("utf8");
+          if (res.statusCode !== 200) reject(new Error(text));
+          else resolve(text);
+        });
+      })
+      .on("error", reject);
+  });
+}
+
+// GET `pathname` from the running app, or from a headless server started
+// for this one request.
+async function request(pathname) {
+  const running = runningServer();
+  if (running) {
+    try {
+      return await get(running + pathname);
+    } catch {
+      /* stale server.json: fall through to a headless run */
+    }
+  }
+  const port = await freePort();
+  const base = `http://${host}:${port}`;
+  const server = startServer(port, "ignore");
+  const stop = () => server.kill("SIGTERM");
+  process.on("SIGINT", stop);
+  try {
+    await waitFor(base, 30000);
+    return await get(base + pathname);
+  } finally {
+    stop();
   }
 }
 
@@ -148,28 +238,8 @@ async function exportUsage() {
     if (v) query.set(name, v);
   }
   const out = flag("--out");
-
-  const port = await freePort();
-  const base = `http://${host}:${port}`;
-  const server = startServer(port, "ignore");
-  const stop = () => server.kill("SIGTERM");
-  process.on("SIGINT", stop);
-
   try {
-    await waitFor(base, 30000);
-    const body = await new Promise((resolve, reject) => {
-      http
-        .get(`${base}/api/export?${query}`, (res) => {
-          const chunks = [];
-          res.on("data", (c) => chunks.push(c));
-          res.on("end", () => {
-            const text = Buffer.concat(chunks).toString("utf8");
-            if (res.statusCode !== 200) reject(new Error(text));
-            else resolve(text);
-          });
-        })
-        .on("error", reject);
-    });
+    const body = await request(`/api/export?${query}`);
     if (out) {
       fs.writeFileSync(out, body);
       console.error(`  ✓ wrote ${out}`);
@@ -179,10 +249,50 @@ async function exportUsage() {
   } catch (err) {
     console.error(`  ✗ export failed: ${err instanceof Error ? err.message : err}`);
     process.exitCode = 1;
-  } finally {
-    stop();
   }
 }
 
-if (command === "export") exportUsage();
+// Every budget's status. --refresh only rewrites the status-line snapshot
+// (the API does that on every call) and is what the status line starts.
+async function budgets() {
+  const refresh = args.includes("--refresh");
+  try {
+    const body = await request("/api/budgets");
+    if (refresh) return;
+    if (args.includes("--json")) return void process.stdout.write(body + "\n");
+    const { money } = require("./statusline");
+    const { report } = JSON.parse(body);
+    if (report.todaySpent === null) {
+      console.log("\n  Costs are unavailable: ccusage couldn't run.\n");
+      return;
+    }
+    console.log(`\n  Today so far: ${money(report.todaySpent)}\n`);
+    if (!report.statuses.length) {
+      console.log("  No budgets yet. Add one on the Budgets page (agentsessions, then Budgets).\n");
+      return;
+    }
+    const STATE = { ok: "on track", forecast: "forecast over", warn: "warning", over: "OVER", unknown: "no cost data" };
+    const rows = report.statuses.map((s) => [
+      s.label,
+      `${money(s.spent)} of ${money(s.budget.amount)}`,
+      s.ratio === null ? "" : `${Math.round(s.ratio * 100)}%`,
+      s.forecast === null ? "" : `forecast ${money(s.forecast)}`,
+      STATE[s.state] ?? s.state,
+    ]);
+    const widths = rows[0].map((_, i) => Math.max(...rows.map((r) => r[i].length)));
+    for (const r of rows) console.log("  " + r.map((c, i) => (i === 2 ? c.padStart(widths[i]) : c.padEnd(widths[i]))).join("   "));
+    console.log("");
+  } catch (err) {
+    if (!refresh) {
+      console.error(`  ✗ budgets failed: ${err instanceof Error ? err.message : err}`);
+      process.exitCode = 1;
+    }
+  } finally {
+    if (refresh) fs.rmSync(path.join(stateDir(), "cache", "refresh.lock"), { force: true });
+  }
+}
+
+if (command === "statusline") require("./statusline").run(__filename);
+else if (command === "export") exportUsage();
+else if (command === "budgets") budgets();
 else serve();

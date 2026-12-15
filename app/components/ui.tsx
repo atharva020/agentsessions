@@ -28,7 +28,7 @@ export function Badge({
   title,
 }: {
   children: React.ReactNode;
-  tone?: "neutral" | "accent" | "success" | "outline";
+  tone?: "neutral" | "accent" | "success" | "warning" | "error" | "outline";
   className?: string;
   title?: string;
 }) {
@@ -40,12 +40,38 @@ export function Badge({
         tone === "neutral" && "bg-surface-soft text-muted",
         tone === "accent" && "bg-accent/12 text-accent-strong",
         tone === "success" && "bg-success/10 text-success",
+        tone === "warning" && "bg-warning/12 text-warning",
+        tone === "error" && "bg-error/10 text-error",
         tone === "outline" && "border border-hairline text-muted",
         className,
       )}
     >
       {children}
     </span>
+  );
+}
+
+// Text inputs and selects; add a height (h-9) for single-line fields.
+export const fieldClass =
+  "w-full rounded-lg border border-hairline bg-surface px-3 text-[13.5px] text-ink shadow-card placeholder:text-muted-soft focus:border-ink/30 focus:outline-none focus:ring-[3px] focus:ring-ink/[0.07] disabled:opacity-60";
+
+export function Field({
+  label,
+  hint,
+  wide = false,
+  children,
+}: {
+  label: string;
+  hint?: React.ReactNode;
+  wide?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className={cx("block", wide && "sm:col-span-2")}>
+      <span className="mb-1.5 block text-[12.5px] font-medium text-body-strong">{label}</span>
+      {children}
+      {hint && <span className="mt-1.5 block text-[12px] leading-[1.5] text-muted">{hint}</span>}
+    </label>
   );
 }
 

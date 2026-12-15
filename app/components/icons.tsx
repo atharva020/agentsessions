@@ -94,3 +94,11 @@ export const SunIcon = icon(
 export const MoonIcon = icon(<path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z" />);
 export const ArrowLeftIcon = icon(<path d="M19 12H5m0 0 6 6m-6-6 6-6" />);
 export const SparkIcon = icon(<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" />);
+
+export const GaugeIcon = icon(
+  <>
+    <path d="M3.5 17a9 9 0 1 1 17 0" />
+    <path d="m12 13 4-5" />
+    <circle cx="12" cy="13" r="1.25" />
+  </>,
+);

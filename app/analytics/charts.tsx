@@ -32,7 +32,7 @@ const tickLabel = (metric: Metric, t: number) =>
   metric === "tokens" ? formatCompact(t) : t === 0 ? "$0" : Number.isInteger(t) ? `$${formatCompact(t)}` : `$${t}`;
 
 // Round axis maximum and 4-5 clean ticks (0, 25, 50…; 0, 2K, 4K…).
-function niceScale(max: number): { top: number; ticks: number[] } {
+export function niceScale(max: number): { top: number; ticks: number[] } {
   if (max <= 0) return { top: 1, ticks: [0, 1] };
   const rough = max / 4;
   const mag = 10 ** Math.floor(Math.log10(rough));
@@ -52,7 +52,7 @@ const ALIGN_CLASS = { left: "", center: "-translate-x-1/2", right: "-translate-x
 
 /* ── shared pieces ──────────────────────────────────────────────────── */
 
-function Tooltip({
+export function Tooltip({
   children,
   className = "",
   style,
@@ -73,7 +73,7 @@ function Tooltip({
 }
 
 // Tooltip rows key their series with a short stroke, value first.
-function TipRow({ color, label, value }: { color?: string; label: string; value: string }) {
+export function TipRow({ color, label, value }: { color?: string; label: string; value: string }) {
   return (
     <div className="flex items-center gap-2">
       {color && <span className="h-[2px] w-2.5 shrink-0 rounded-full" style={{ background: color }} />}
@@ -105,7 +105,7 @@ export function Legend({
   );
 }
 
-function DetailsSummary({ children }: { children: React.ReactNode }) {
+export function DetailsSummary({ children }: { children: React.ReactNode }) {
   return (
     <summary className="inline-flex cursor-pointer select-none list-none items-center gap-1 font-medium hover:text-ink [&::-webkit-details-marker]:hidden">
       <ChevronRightIcon size={13} className="transition-transform group-open/table:rotate-90" />

@@ -42,6 +42,11 @@ export function formatUSD(n: number | null): string {
   return `$${NUMBER.format(Math.round(n))}`;
 }
 
+// Budget limits are usually whole dollars: "$150", not "$150.00".
+export function formatLimit(n: number): string {
+  return Number.isInteger(n) ? `$${NUMBER.format(n)}` : formatUSD(n);
+}
+
 // "2d ago" relative to `now`. Pages pass the server's render time as `now`,
 // so the server and the browser print the same text.
 export function relativeTime(ms: number, now: number): string {

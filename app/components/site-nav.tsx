@@ -10,6 +10,7 @@ import { cx } from "./ui";
 const TABS = [
   { label: "Sessions", href: "/" },
   { label: "Analytics", href: "/analytics" },
+  { label: "Budgets", href: "/budgets" },
   { label: "Launch", href: "/launch" },
 ] as const;
 
