@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createFileCache } from "./file-cache";
+import { forEachLine, mapLimit } from "./lines";
 import {
   cleanPromptText,
   extractText,
@@ -9,12 +10,13 @@ import {
   obj,
   parseLine,
   projectName,
+  searchText,
   str,
   topModel,
   UsageTally,
   type Json,
 } from "./parse-utils";
-import type { AgentAdapter, SessionSummary, TokenStats } from "./types";
+import type { AgentAdapter, SessionMessage, SessionMessages, SessionSummary, TokenStats } from "./types";
 
 // Claude Code stores every session as a JSONL file at:
 //   <root>/<encoded-project-path>/<session-uuid>.jsonl
@@ -191,6 +193,38 @@ async function parseFile(filePath: string): Promise<FileParse> {
 
 const fileCache = createFileCache(parseFile);
 
+// Main-thread prompts and replies, for message search. A reply is written
+// one content block per line, and a block can repeat across streaming
+// snapshots, so text blocks are de-duplicated per response.
+async function parseMessages(filePath: string): Promise<SessionMessage[]> {
+  const out: SessionMessage[] = [];
+  const seen = new Set<string>();
+  await forEachLine(filePath, (line) => {
+    const o = parseLine(line);
+    if (!o || o.isSidechain === true || (o.type !== "user" && o.type !== "assistant")) return;
+    const msg = obj(o.message);
+    const at = str(o.timestamp);
+    if (o.type === "user") {
+      const text = searchText(cleanPromptText(extractText(msg?.content) ?? ""));
+      if (text) out.push({ role: "user", text, at });
+      return;
+    }
+    if (!Array.isArray(msg?.content)) return;
+    for (const b of msg.content) {
+      const block = obj(b);
+      if (block?.type !== "text" || typeof block.text !== "string") continue;
+      const text = searchText(block.text);
+      const key = `${str(msg.id) ?? at}\u0000${text}`;
+      if (!text || seen.has(key)) continue;
+      seen.add(key);
+      out.push({ role: "assistant", text, at });
+    }
+  });
+  return out;
+}
+
+const messageCache = createFileCache(parseMessages);
+
 // A session is its main transcript plus any subagent transcripts.
 type SessionFiles = {
   id: string;
@@ -336,6 +370,21 @@ export function createClaudeAdapter(roots: string[] = claudeRoots()): AgentAdapt
         if (!prev || s.modifiedAt > prev.modifiedAt) byId.set(s.id, s);
       }
       return [...byId.values()];
+    },
+
+    async listMessages() {
+      const files = await discover(roots);
+      // Same rule as listSessions: a session id under two roots keeps its
+      // most recently touched copy.
+      const byId = new Map<string, { mtimeMs: number; value: SessionMessages }>();
+      await mapLimit(files, 8, async (f) => {
+        const cached = await messageCache.get(f.main).catch(() => null);
+        if (!cached?.value.length) return;
+        const prev = byId.get(f.id);
+        if (prev && prev.mtimeMs >= cached.mtimeMs) return;
+        byId.set(f.id, { mtimeMs: cached.mtimeMs, value: { agent: "claude", id: f.id, messages: cached.value } });
+      });
+      return [...byId.values()].map((e) => e.value);
     },
   };
 }
