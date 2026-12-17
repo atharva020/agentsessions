@@ -17,6 +17,7 @@ import { sessionCostKey } from "@/lib/usage/types";
 import { agentColor } from "./components/agent-colors";
 import { BranchIcon, SearchIcon, TerminalIcon, XIcon } from "./components/icons";
 import { buttonClass, cx, EmptyState, Kbd, Swatch } from "./components/ui";
+import { Pager, usePagination } from "./components/pager";
 import { copyText, CopyButton, Segmented, Sheet } from "./components/ui-client";
 import { costText, SessionDetail, type CostState, type PriceTable } from "./session-detail";
 
@@ -26,6 +27,7 @@ export type BrowserState = { project: string | null; agent: AgentId | null; q: s
 const keyOf = (s: SessionSummary) => `${s.agent}:${s.id}`;
 const rowId = (key: string) => `session-${key.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
 const WIDE = "(min-width: 1280px)"; // xl: the details pane is on screen
+const PAGE_SIZE = 50;
 
 function matches(s: SessionSummary, terms: string[]): boolean {
   if (!terms.length) return true;
@@ -136,15 +138,27 @@ export function SessionBrowser({
     ? [...filtered].sort((a, b) => ((costOf(b) as number | null) ?? -1) - ((costOf(a) as number | null) ?? -1))
     : filtered;
 
+  // A page of rows at a time: rendering thousands of sessions at once makes
+  // every keystroke in the search box slow. A change of filter or sort goes
+  // back to page 1; a shared link with ?s= opens on that session's page.
+  const [initialPage] = useState(() => {
+    const i = initial.s ? ordered.findIndex((s) => keyOf(s) === initial.s) : -1;
+    return i > 0 ? Math.floor(i / PAGE_SIZE) : 0;
+  });
+  const pagination = usePagination(ordered.length, PAGE_SIZE, [query, project, agent, byCost].join("\u0000"), initialPage);
+  const pageItems = pagination.slice(ordered);
+
+  // Sections are drawn for the rows on this page; each heading still counts
+  // every session in its section.
+  const labelOf = (s: SessionSummary) => (byCost ? "Highest cost first" : recencyLabel(s.modifiedAt, now));
+  const sectionTotals = countBy(ordered, labelOf);
   const sections: { label: string; items: SessionSummary[] }[] = [];
-  if (byCost) sections.push({ label: "Highest cost first", items: ordered });
-  else
-    for (const s of ordered) {
-      const label = recencyLabel(s.modifiedAt, now);
-      const last = sections[sections.length - 1];
-      if (last?.label === label) last.items.push(s);
-      else sections.push({ label, items: [s] });
-    }
+  for (const s of pageItems) {
+    const label = labelOf(s);
+    const last = sections[sections.length - 1];
+    if (last?.label === label) last.items.push(s);
+    else sections.push({ label, items: [s] });
+  }
 
   // The details pane follows the selection, or the first row until there is one.
   const explicit = selected ? ordered.find((s) => keyOf(s) === selected) : undefined;
@@ -181,9 +195,9 @@ export function SessionBrowser({
   }
 
   // Keyboard: / search, ↑↓ (or j k) move, Enter open, c copy the resume command.
-  const keys = useRef({ ordered, current });
+  const keys = useRef({ ordered, current, pagination });
   useEffect(() => {
-    keys.current = { ordered, current };
+    keys.current = { ordered, current, pagination };
   });
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -196,15 +210,19 @@ export function SessionBrowser({
         return;
       }
       if (typing) return;
-      const { ordered, current } = keys.current;
+      const { ordered, current, pagination } = keys.current;
       if (!ordered.length) return;
       const i = current ? ordered.indexOf(current) : -1;
       if (e.key === "ArrowDown" || e.key === "j" || e.key === "ArrowUp" || e.key === "k") {
         e.preventDefault();
         const step = e.key === "ArrowDown" || e.key === "j" ? 1 : -1;
-        const next = ordered[Math.min(Math.max(i + step, 0), ordered.length - 1)];
+        const n = Math.min(Math.max(i + step, 0), ordered.length - 1);
+        const next = ordered[n];
         setSelected(keyOf(next));
-        document.getElementById(rowId(keyOf(next)))?.scrollIntoView({ block: "nearest" });
+        // Moving past the first or last row of a page turns the page.
+        const page = Math.floor(n / pagination.pageSize);
+        if (page !== pagination.page) pagination.setPage(page);
+        requestAnimationFrame(() => document.getElementById(rowId(keyOf(next)))?.scrollIntoView({ block: "nearest" }));
       } else if (e.key === "Enter" && current && !window.matchMedia(WIDE).matches) {
         e.preventDefault();
         setSheetOpen(true);
@@ -401,7 +419,7 @@ export function SessionBrowser({
               <section key={sec.label}>
                 <h2 className="mb-1.5 flex items-baseline gap-2 px-1 text-[12px] font-semibold text-muted">
                   {sec.label}
-                  <span className="font-normal text-muted-soft">{sec.items.length}</span>
+                  <span className="font-normal text-muted-soft">{sectionTotals.get(sec.label) ?? sec.items.length}</span>
                 </h2>
                 <ul className="divide-y divide-hairline-soft overflow-hidden rounded-xl border border-hairline bg-surface shadow-card">
                   {sec.items.map((s) => (
@@ -421,6 +439,12 @@ export function SessionBrowser({
                 </ul>
               </section>
             ))}
+            <Pager
+              pagination={pagination}
+              noun="sessions"
+              onPageChange={() => window.scrollTo({ top: 0 })}
+              className="px-1"
+            />
             <p className="hidden items-center justify-center gap-1.5 pt-2 text-[12px] text-muted-soft lg:flex">
               <Kbd>↑</Kbd>
               <Kbd>↓</Kbd> to move · <Kbd>/</Kbd> to search · <Kbd>C</Kbd> to copy the resume command
