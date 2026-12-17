@@ -42,7 +42,8 @@ export function ScanProgress() {
   }, []);
 
   // Scans from an earlier page load are finished and not worth showing.
-  const current = scans.filter((s) => s.running || s.startedAt >= mountedAt - 2_000);
+  // Agents with no logs to read have nothing to show.
+  const current = scans.filter((s) => s.total > 0 && (s.running || s.startedAt >= mountedAt - 2_000));
   const running = current.some((s) => s.running);
   if (!visible || !running) return null;
 
