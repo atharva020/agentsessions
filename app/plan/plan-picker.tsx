@@ -47,6 +47,7 @@ export function PlanPicker({ settings }: { settings: PlanSettings }) {
             type="button"
             role="radio"
             aria-checked={plan === p.id}
+            aria-label={`${p.label}: ${p.note}`}
             onClick={() => setPlan(p.id)}
             className={cx(
               "rounded-lg border px-3 py-2.5 text-left transition-colors",
