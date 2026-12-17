@@ -7,6 +7,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { resumeCommandFor } from "@/lib/agents/commands";
+import type { DetectedAgent } from "@/lib/agents/detect";
 import { AGENTS, type AgentId } from "@/lib/agents/types";
 import { formatNumber, formatUSD, relativeTime } from "@/lib/format";
 import type { ModelInfo } from "@/lib/models";
@@ -18,6 +19,7 @@ import { BranchIcon, SearchIcon, TerminalIcon, XIcon } from "./components/icons"
 import { buttonClass, cx, EmptyState, Kbd, Swatch } from "./components/ui";
 import { copyText, CopyButton, Segmented, Sheet } from "./components/ui-client";
 import { costText, SessionDetail, type CostState, type PriceTable } from "./session-detail";
+import { Welcome } from "./welcome";
 
 type Sort = "recent" | "cost";
 export type BrowserState = { project: string | null; agent: AgentId | null; q: string; s: string | null; sort: Sort };
@@ -75,12 +77,14 @@ function countBy<T>(items: T[], key: (t: T) => string): Map<string, number> {
 
 export function SessionBrowser({
   groups,
+  agents,
   prices,
   costs,
   now,
   initial,
 }: {
   groups: ProjectGroup[];
+  agents: DetectedAgent[];
   prices: PriceTable;
   costs: Promise<SessionCosts | null>;
   now: number;
@@ -237,9 +241,12 @@ export function SessionBrowser({
       <EmptyState icon={<TerminalIcon size={18} />} title="No session selected" className="h-full" />
     );
 
+  const welcome = <Welcome agents={agents} sessionCounts={Object.fromEntries(countBy(all, (s) => s.agent))} />;
+
   if (all.length === 0) {
     return (
       <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6">
+        {welcome}
         <EmptyState icon={<TerminalIcon size={18} />} title="No sessions found on this machine">
           AgentSessions reads Claude Code, Codex, OpenCode and OpenClaw history from their default locations. Run a
           session in one of them and reload this page.
@@ -250,6 +257,7 @@ export function SessionBrowser({
 
   return (
     <div className="mx-auto grid max-w-[1440px] lg:grid-cols-[244px_minmax(0,1fr)] xl:grid-cols-[244px_minmax(0,1fr)_440px]">
+      {welcome}
       {/* filters */}
       <aside className="thin-scroll sticky top-14 hidden h-[calc(100dvh-3.5rem)] overflow-y-auto border-r border-hairline px-3 py-5 lg:block">
         <SideHeading>Projects</SideHeading>
