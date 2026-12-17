@@ -13,6 +13,8 @@ import { formatNumber, formatUSD, relativeTime } from "@/lib/format";
 import type { ModelInfo } from "@/lib/models";
 import { allUserModels, K_CUSTOM, K_OVR, useStoredJSON, type Override } from "@/lib/profile-store";
 import type { ProjectGroup, SessionCosts, SessionSummary } from "@/lib/sessions";
+import { highlight, parseQuery, searchable, type MessageHit } from "@/lib/search/match";
+import type { MessageSearchResult } from "@/lib/search/messages";
 import { sessionCostKey } from "@/lib/usage/types";
 import { agentColor } from "./components/agent-colors";
 import { BranchIcon, SearchIcon, TerminalIcon, XIcon } from "./components/icons";
@@ -28,6 +30,12 @@ const keyOf = (s: SessionSummary) => `${s.agent}:${s.id}`;
 const rowId = (key: string) => `session-${key.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
 const WIDE = "(min-width: 1280px)"; // xl: the details pane is on screen
 const PAGE_SIZE = 50;
+const SEARCH_DELAY_MS = 250; // wait for typing to pause before searching messages
+
+// The latest message search, for the query it answered.
+type MessageSearch =
+  | { q: string; ok: true; hits: Map<string, MessageHit>; count: number; truncated: boolean }
+  | { q: string; ok: false; error: string };
 
 function matches(s: SessionSummary, terms: string[]): boolean {
   if (!terms.length) return true;
@@ -119,13 +127,50 @@ export function SessionBrowser({
   const costOf = (s: SessionSummary): CostState =>
     costMap === undefined ? "loading" : costMap === null ? "unavailable" : (costMap[sessionCostKey(s)] ?? null);
 
+  // Message search runs on the server once typing pauses. Results are kept
+  // with the query they answered, so a stale answer is never shown.
+  const q = query.trim();
+  const [messageSearch, setMessageSearch] = useState<MessageSearch | null>(null);
+  useEffect(() => {
+    if (!searchable(q)) return;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => {
+      fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: ctrl.signal })
+        .then(async (res) => {
+          const body = await res.json();
+          if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`);
+          return body as MessageSearchResult;
+        })
+        .then((r) =>
+          setMessageSearch({
+            q,
+            ok: true,
+            hits: new Map(r.hits.map((h) => [`${h.agent}:${h.id}`, h])),
+            count: r.hits.length,
+            truncated: r.truncated,
+          }),
+        )
+        .catch((e: unknown) => {
+          if (!ctrl.signal.aborted) setMessageSearch({ q, ok: false, error: e instanceof Error ? e.message : String(e) });
+        });
+    }, SEARCH_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [q]);
+  const messageResult = messageSearch?.q === q ? messageSearch : null;
+  const messagesLoading = searchable(q) && !messageResult;
+  const hits = messageResult?.ok ? messageResult.hits : null;
+  const highlightTerms = useMemo(() => parseQuery(q), [q]);
+
   const labels = useMemo(() => projectLabels(groups), [groups]);
   const all = useMemo(
     () => groups.flatMap((g) => g.sessions).sort((a, b) => b.modifiedAt - a.modifiedAt || keyOf(a).localeCompare(keyOf(b))),
     [groups],
   );
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const byQuery = all.filter((s) => matches(s, terms));
+  const byQuery = all.filter((s) => matches(s, terms) || !!hits?.has(keyOf(s)));
   // Facet counts: each filter's counts apply every other filter.
   const projectCounts = countBy(byQuery.filter((s) => !agent || s.agent === agent), (s) => s.projectRoot);
   const agentCounts = countBy(byQuery.filter((s) => !project || s.projectRoot === project), (s) => s.agent);
@@ -321,8 +366,8 @@ export function SessionBrowser({
                     else e.currentTarget.blur();
                   }
                 }}
-                placeholder="Search sessions…"
-                title="Searches titles, prompts, projects, branches and agents"
+                placeholder="Search sessions and messages…"
+                title="Searches titles, prompts, projects, branches and agents, and from 3 characters every prompt and reply"
                 aria-label="Search sessions"
                 className="h-9 w-full rounded-lg border border-hairline bg-surface pl-9 pr-16 text-[13.5px] text-ink shadow-card placeholder:text-muted-soft focus:border-ink/30 focus:outline-none focus:ring-[3px] focus:ring-ink/[0.07]"
               />
@@ -391,6 +436,18 @@ export function SessionBrowser({
               {filtered.length === 1 ? "session" : "sessions"}
               {projectName && <> in {projectName}</>}
               {agent && <> · {AGENTS[agent].label}</>}
+              {messagesLoading && <span className="ml-2 text-muted-soft">· Searching messages…</span>}
+              {messageResult?.ok && (
+                <span className="ml-2 text-muted-soft" title="Sessions whose prompts or replies contain every word">
+                  · {formatNumber(messageResult.count)}
+                  {messageResult.truncated && "+"} matched in messages
+                </span>
+              )}
+              {messageResult && !messageResult.ok && (
+                <span className="ml-2 text-warning" title={messageResult.error}>
+                  · Message search failed
+                </span>
+              )}
               {filtering && (
                 <button type="button" onClick={clearFilters} className="ml-2 font-medium text-muted underline-offset-2 hover:text-ink hover:underline">
                   Clear filters
@@ -405,7 +462,14 @@ export function SessionBrowser({
           </div>
         </div>
 
-        {ordered.length === 0 ? (
+        {ordered.length === 0 && messagesLoading ? (
+          <div className="rounded-xl border border-hairline bg-surface shadow-card">
+            <EmptyState icon={<SearchIcon size={18} />} title="Searching messages…">
+              The first search reads every transcript once, which can take a while with a large history. Later searches
+              are instant.
+            </EmptyState>
+          </div>
+        ) : ordered.length === 0 ? (
           <div className="rounded-xl border border-hairline bg-surface shadow-card">
             <EmptyState icon={<SearchIcon size={18} />} title={query ? `No sessions match “${query}”` : "No sessions match these filters"}>
               <button type="button" onClick={clearFilters} className={cx(buttonClass("secondary", "sm"), "mt-3")}>
@@ -433,6 +497,8 @@ export function SessionBrowser({
                       showAgent={multiAgent}
                       cost={costOf(s)}
                       now={now}
+                      hit={hits?.get(keyOf(s))}
+                      terms={highlightTerms}
                       onSelect={() => select(s, true)}
                     />
                   ))}
@@ -516,6 +582,8 @@ function SessionRow({
   showAgent,
   cost,
   now,
+  hit,
+  terms,
   onSelect,
 }: {
   session: SessionSummary;
@@ -526,6 +594,8 @@ function SessionRow({
   showAgent: boolean;
   cost: CostState;
   now: number;
+  hit?: MessageHit; // set when the search matched this session's messages
+  terms: string[];
   onSelect: () => void;
 }) {
   const resume = resumeCommandFor(s);
@@ -592,6 +662,7 @@ function SessionRow({
             {cost === "unavailable" ? "" : costText(cost)}
           </span>
         </span>
+        {hit && <HitSnippet hit={hit} terms={terms} />}
       </button>
       {resume && (
         <CopyButton
@@ -602,6 +673,37 @@ function SessionRow({
         />
       )}
     </li>
+  );
+}
+
+// The best-matching message under a row: who said it, an excerpt with the
+// terms marked, and how many other messages matched.
+function HitSnippet({ hit, terms }: { hit: MessageHit; terms: string[] }) {
+  const s = hit.snippets[0];
+  if (!s) return null;
+  const more = hit.matches - 1;
+  return (
+    <span className="mt-0.5 flex items-baseline gap-2 text-[12px] leading-[1.5] text-muted">
+      <span className="shrink-0 font-medium text-muted-soft">{s.role === "user" ? "You" : "Agent"}</span>
+      <span className="line-clamp-2 min-w-0 flex-1 break-words">
+        {s.before && "…"}
+        {highlight(s.text, terms).map((r, i) =>
+          r.match ? (
+            <mark key={i} className="rounded-[3px] bg-accent/20 px-px text-ink">
+              {r.text}
+            </mark>
+          ) : (
+            <span key={i}>{r.text}</span>
+          ),
+        )}
+        {s.after && "…"}
+      </span>
+      {more > 0 && (
+        <span className="shrink-0 tabular-nums text-muted-soft">
+          +{formatNumber(more)} more
+        </span>
+      )}
+    </span>
   );
 }
 

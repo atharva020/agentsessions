@@ -11,6 +11,7 @@ export type AgentCapabilities = {
   resume: boolean; // can reopen the session in its own CLI
   fork: boolean; // can branch it into a new session id
   crossModel: boolean; // can resume it on a different model/backend
+  messageSearch: boolean; // its transcripts' message text can be searched
 };
 
 export type AgentInfo = { label: string; capabilities: AgentCapabilities };
@@ -18,19 +19,19 @@ export type AgentInfo = { label: string; capabilities: AgentCapabilities };
 export const AGENTS: Record<AgentId, AgentInfo> = {
   claude: {
     label: "Claude Code",
-    capabilities: { resume: true, fork: true, crossModel: true },
+    capabilities: { resume: true, fork: true, crossModel: true, messageSearch: true },
   },
   codex: {
     label: "Codex",
-    capabilities: { resume: true, fork: false, crossModel: false },
+    capabilities: { resume: true, fork: false, crossModel: false, messageSearch: true },
   },
   opencode: {
     label: "OpenCode",
-    capabilities: { resume: true, fork: true, crossModel: false },
+    capabilities: { resume: true, fork: true, crossModel: false, messageSearch: true },
   },
   openclaw: {
     label: "OpenClaw",
-    capabilities: { resume: false, fork: false, crossModel: false },
+    capabilities: { resume: false, fork: false, crossModel: false, messageSearch: true },
   },
 };
 
@@ -93,9 +94,27 @@ export type SessionSummary = {
   subagentCount: number; // subagent transcripts attached to this session
 };
 
+// One user prompt or assistant reply, as plain text. Tool calls, tool
+// output and injected context are left out: search covers what was said.
+export type SessionMessage = {
+  role: "user" | "assistant";
+  text: string;
+  at: string | null; // ISO timestamp, when the log records one
+};
+
+// A session's main-thread conversation, for message search.
+export type SessionMessages = {
+  agent: AgentId;
+  id: string; // same id as the session's SessionSummary
+  messages: SessionMessage[];
+};
+
 // Each agent's reader. Resume commands live in ./commands (client-safe), so
 // adapters only find and parse sessions.
 export interface AgentAdapter {
   id: AgentId;
   listSessions(): Promise<SessionSummary[]>;
+  // Message text for search. Read lazily, on the first search, and cached
+  // per file like listSessions, so browsing never pays for it.
+  listMessages?(): Promise<SessionMessages[]>;
 }
