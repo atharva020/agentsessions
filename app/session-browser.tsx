@@ -6,6 +6,7 @@
 // open in a side sheet; below lg the filters become two selects.
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { branchSummary } from "@/lib/agents/branches";
 import { resumeCommandFor } from "@/lib/agents/commands";
 import { AGENTS, type AgentId } from "@/lib/agents/types";
 import { formatNumber, formatUSD, relativeTime } from "@/lib/format";
@@ -28,7 +29,7 @@ const WIDE = "(min-width: 1280px)"; // xl: the details pane is on screen
 
 function matches(s: SessionSummary, terms: string[]): boolean {
   if (!terms.length) return true;
-  const hay = [s.title, s.firstPrompt, s.lastPrompt, s.id, s.gitBranch, AGENTS[s.agent].label, s.projectName, s.projectPath]
+  const hay = [s.title, s.firstPrompt, s.lastPrompt, s.id, ...s.branches, ...s.worktrees, AGENTS[s.agent].label, s.projectName, s.projectPath]
     .filter(Boolean)
     .join(" ")
     .toLowerCase();
@@ -124,12 +125,12 @@ export function SessionBrowser({
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const byQuery = all.filter((s) => matches(s, terms));
   // Facet counts: each filter's counts apply every other filter.
-  const projectCounts = countBy(byQuery.filter((s) => !agent || s.agent === agent), (s) => s.projectPath);
-  const agentCounts = countBy(byQuery.filter((s) => !project || s.projectPath === project), (s) => s.agent);
+  const projectCounts = countBy(byQuery.filter((s) => !agent || s.agent === agent), (s) => s.projectRoot);
+  const agentCounts = countBy(byQuery.filter((s) => !project || s.projectRoot === project), (s) => s.agent);
   const agentsPresent = [...countBy(all, (s) => s.agent)].sort((a, b) => b[1] - a[1]).map(([id]) => id as AgentId);
   const multiAgent = agentsPresent.length > 1;
 
-  const filtered = byQuery.filter((s) => (!project || s.projectPath === project) && (!agent || s.agent === agent));
+  const filtered = byQuery.filter((s) => (!project || s.projectRoot === project) && (!agent || s.agent === agent));
   const byCost = sort === "cost" && !!costMap;
   const ordered = byCost
     ? [...filtered].sort((a, b) => ((costOf(b) as number | null) ?? -1) - ((costOf(a) as number | null) ?? -1))
@@ -410,7 +411,7 @@ export function SessionBrowser({
                       active={!!explicit && keyOf(s) === selected}
                       implicit={!explicit && s === current}
                       showProject={!project}
-                      projectLabel={labels.get(s.projectPath) ?? s.projectName}
+                      projectLabel={labels.get(s.projectRoot) ?? s.projectName}
                       showAgent={multiAgent}
                       cost={costOf(s)}
                       now={now}
@@ -504,6 +505,7 @@ function SessionRow({
   onSelect: () => void;
 }) {
   const resume = resumeCommandFor(s);
+  const branch = branchSummary(s);
   const selectedCls = "bg-accent/[0.07] before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-r-full before:bg-accent";
   return (
     <li id={rowId(keyOf(s))} className="group relative">
@@ -539,11 +541,19 @@ function SessionRow({
                 </span>
               </>
             )}
-            {s.gitBranch && (
+            {branch.latest && (
               <>
                 {(showAgent || showProject) && <Dot />}
-                <BranchIcon size={11} className="text-muted-soft" />
-                <span className="min-w-0 shrink truncate font-mono text-[11.5px]">{s.gitBranch}</span>
+                <span
+                  className="flex min-w-0 shrink items-center gap-1"
+                  title={[branch.latest, ...branch.others].join("\n")}
+                >
+                  <BranchIcon size={11} className="shrink-0 text-muted-soft" />
+                  <span className="min-w-0 shrink truncate font-mono text-[11.5px]">{branch.latest}</span>
+                  {branch.others.length > 0 && (
+                    <span className="shrink-0 text-[11px] text-muted-soft">+{branch.others.length}</span>
+                  )}
+                </span>
               </>
             )}
             <Dot className="hidden sm:inline" />

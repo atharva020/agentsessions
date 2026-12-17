@@ -67,14 +67,17 @@ export type SessionSummary = {
   agent: AgentId;
   id: string; // the agent's own session id (what resume takes)
   usageKey: string; // the id ccusage reports this session under
-  projectPath: string; // real cwd of the project
+  projectPath: string; // real cwd of the session (what resume cds into)
+  projectRoot: string; // the project it belongs to: the repo for worktrees and subfolders
   projectDirKey: string; // agent-specific grouping key on disk
-  projectName: string; // last path segment, for display
+  projectName: string; // readable project name, for display
   title: string | null; // AI-generated session title, if any
   firstPrompt: string | null; // the opening user prompt
   lastPrompt: string | null; // the most recent user prompt
   messageCount: number; // main-thread user turns + assistant responses
-  gitBranch: string | null;
+  gitBranch: string | null; // latest named branch (detached HEAD is skipped)
+  branches: string[]; // named branches the session ran on, least recently used first
+  worktrees: string[]; // worktree names it ran in, least recently used first
   version: string | null;
   firstTimestamp: string | null;
   lastTimestamp: string | null;

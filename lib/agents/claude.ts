@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createFileCache } from "./file-cache";
+import { claudeWorktreeName } from "./projects";
 import {
   cleanPromptText,
   extractText,
@@ -64,6 +65,8 @@ type FileParse = {
   lastPrompt: string | null;
   cwd: string | null;
   gitBranch: string | null;
+  branches: string[]; // named branches, least recently used first
+  worktrees: string[]; // worktree names, least recently used first
   version: string | null;
   firstTimestamp: string | null;
   lastTimestamp: string | null;
@@ -110,6 +113,8 @@ async function parseFile(filePath: string): Promise<FileParse> {
     lastPrompt: null,
     cwd: null,
     gitBranch: null,
+    branches: [],
+    worktrees: [],
     version: null,
     firstTimestamp: null,
     lastTimestamp: null,
@@ -142,8 +147,16 @@ async function parseFile(filePath: string): Promise<FileParse> {
     const msg = obj(o.message);
 
     if (!sidechain) {
-      if (typeof o.cwd === "string" && !p.cwd) p.cwd = o.cwd;
-      if (typeof o.gitBranch === "string" && o.gitBranch) p.gitBranch = o.gitBranch;
+      if (typeof o.cwd === "string") {
+        if (!p.cwd) p.cwd = o.cwd;
+        touch(p.worktrees, claudeWorktreeName(o.cwd));
+      }
+      // "HEAD" is what Claude Code records on a detached checkout, which is
+      // how its worktrees usually start: not a branch anyone would recognise.
+      if (typeof o.gitBranch === "string" && o.gitBranch && o.gitBranch !== "HEAD") {
+        p.gitBranch = o.gitBranch;
+        touch(p.branches, o.gitBranch);
+      }
       if (typeof o.version === "string") p.version = o.version;
       if (typeof o.timestamp === "string") {
         if (!p.firstTimestamp) p.firstTimestamp = o.timestamp;
@@ -187,6 +200,18 @@ async function parseFile(filePath: string): Promise<FileParse> {
   }
 
   return p;
+}
+
+// Moves a name to the end of a least-recently-used list. Sessions that hop
+// between many worktrees keep only the latest few.
+const MAX_NAMES = 20;
+
+function touch(list: string[], name: string | null) {
+  if (!name || list.at(-1) === name) return;
+  const i = list.indexOf(name);
+  if (i >= 0) list.splice(i, 1);
+  list.push(name);
+  if (list.length > MAX_NAMES) list.shift();
 }
 
 const fileCache = createFileCache(parseFile);
@@ -297,6 +322,7 @@ async function buildSession(files: SessionFiles): Promise<SessionSummary | null>
     id: files.id,
     usageKey: files.id,
     projectPath,
+    projectRoot: projectPath,
     projectDirKey: files.dirKey,
     projectName: projectName(projectPath),
     title: m.title,
@@ -304,6 +330,8 @@ async function buildSession(files: SessionFiles): Promise<SessionSummary | null>
     lastPrompt: m.lastPromptField ?? m.lastPrompt,
     messageCount,
     gitBranch: m.gitBranch,
+    branches: m.branches,
+    worktrees: m.worktrees,
     version: m.version,
     firstTimestamp: m.firstTimestamp,
     lastTimestamp: m.lastTimestamp,
