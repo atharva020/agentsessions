@@ -190,7 +190,7 @@ async function parseFile(filePath: string): Promise<FileParse> {
   return p;
 }
 
-const fileCache = createFileCache(parseFile);
+const fileCache = createFileCache(parseFile, "claude.sessions");
 
 // A session is its main transcript plus any subagent transcripts.
 type SessionFiles = {

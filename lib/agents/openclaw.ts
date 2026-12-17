@@ -107,7 +107,7 @@ async function parseTranscript(filePath: string) {
   };
 }
 
-const fileCache = createFileCache(parseTranscript);
+const fileCache = createFileCache(parseTranscript, "openclaw.sessions");
 
 export function createOpenclawAdapter(stateDir: string = openclawStateDir()): AgentAdapter {
   return {

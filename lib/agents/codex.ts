@@ -200,7 +200,7 @@ async function parseRollout(filePath: string): Promise<CodexParse> {
   return p;
 }
 
-const fileCache = createFileCache(parseRollout);
+const fileCache = createFileCache(parseRollout, "codex.sessions");
 
 const ROLLOUT = /\.jsonl(\.zst)?$/;
 
