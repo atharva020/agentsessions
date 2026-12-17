@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createFileCache } from "./file-cache";
+import { trackScan } from "./progress";
 import {
   cleanPromptText,
   extractText,
@@ -136,8 +137,10 @@ export function createOpenclawAdapter(stateDir: string = openclawStateDir()): Ag
       ).flat();
 
       const out: SessionSummary[] = [];
+      const scan = trackScan("openclaw", files.length);
       for (const file of files) {
         const cached = await fileCache.get(file).catch(() => null);
+        scan.tick();
         if (!cached) continue;
         const p = cached.value;
         if (p.userTurns + p.assistant === 0) continue;
@@ -170,6 +173,7 @@ export function createOpenclawAdapter(stateDir: string = openclawStateDir()): Ag
           subagentCount: 0,
         });
       }
+      scan.end();
       return out;
     },
   };
