@@ -1,100 +1,168 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { ScanProgress as Scan } from "@/lib/agents/progress";
+import { useEffect, useRef } from "react";
 import { AGENTS } from "@/lib/agents/types";
-import { formatNumber } from "@/lib/format";
-import { agentColor } from "./agent-colors";
-import { Swatch } from "./ui";
-
-const POLL_MS = 500;
-// Warm loads finish within this; showing counts for them would only flash.
-const SHOW_AFTER_MS = 700;
+import { useHydrated } from "@/lib/profile-store";
+import { AGENT_COLOR } from "./agent-colors";
 
 // Shown by the loading screens while session logs are read from disk. The
 // first read of a large history can take minutes; this says what is being
 // read and how far along it is.
-export function ScanProgress() {
-  const [scans, setScans] = useState<Scan[]>([]);
-  const [visible, setVisible] = useState(false);
-  const [mountedAt] = useState(() => Date.now());
-  const [now, setNow] = useState(mountedAt);
+//
+// It can't be an ordinary React component: while the server is busy reading
+// logs it is too slow to serve the page's script bundles, so nothing would
+// render until the read is nearly over. Instead the panel is filled by a
+// small inline script that runs as soon as the loading HTML streams in.
+// After client-side navigation (where inline scripts don't run) the effect
+// below starts the same code.
 
-  useEffect(() => {
-    let stopped = false;
-    const timer = setTimeout(() => setVisible(true), SHOW_AFTER_MS);
-    async function poll() {
-      try {
-        const res = await fetch("/api/scan", { cache: "no-store" });
-        if (res.ok && !stopped) setScans(((await res.json()) as { scans: Scan[] }).scans);
-      } catch {
-        /* the server is busy reading; try again on the next tick */
-      }
-      if (!stopped) setNow(Date.now());
+type Meta = {
+  labels: Record<string, string>;
+  colors: Record<string, string>;
+  welcomedKey: string;
+};
+
+const META: Meta = {
+  labels: Object.fromEntries(Object.entries(AGENTS).map(([id, a]) => [id, a.label])),
+  colors: AGENT_COLOR,
+  // Same key the first-run welcome sets once dismissed.
+  welcomedKey: "agentsessions:welcomed",
+};
+
+// Self-contained on purpose: it is serialized into the inline script, so it
+// may use nothing from outside its own body, nor syntax a build could
+// rewrite with imported helpers (spread, ??).
+function startScanPanel(root: HTMLElement | null, meta: Meta) {
+  if (!root || root.dataset.started) return;
+  root.dataset.started = "1";
+  const startedAt = Date.now();
+  let firstRun = false;
+  try {
+    firstRun = !localStorage.getItem(meta.welcomedKey);
+  } catch {
+    /* storage unavailable */
+  }
+
+  type Scan = { agent: string; total: number; done: number; running: boolean; startedAt: number };
+  const fmt = (n: number) => n.toLocaleString("en-US");
+  const el = (tag: string, cls: string, text?: string) => {
+    const e = document.createElement(tag);
+    e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+
+  function render(scans: Scan[]) {
+    if (!root) return;
+    // Agents with no logs have nothing to show; scans from an earlier page
+    // load are finished and not worth showing.
+    const current = scans.filter((s) => s.total > 0 && (s.running || s.startedAt >= startedAt - 2000));
+    if (!current.some((s) => s.running)) {
+      root.hidden = true;
+      return;
     }
-    poll();
-    const id = setInterval(poll, POLL_MS);
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-      clearInterval(id);
-    };
-  }, []);
+    // Warm loads finish within this; counts would only flash.
+    if (Date.now() - startedAt < 700) return;
 
-  // Scans from an earlier page load are finished and not worth showing.
-  // Agents with no logs to read have nothing to show.
-  const current = scans.filter((s) => s.total > 0 && (s.running || s.startedAt >= mountedAt - 2_000));
-  const running = current.some((s) => s.running);
-  if (!visible || !running) return null;
+    const total = current.reduce((n, s) => n + s.total, 0);
+    const done = current.reduce((n, s) => n + s.done, 0);
+    const seconds = Math.round((Date.now() - startedAt) / 1000);
 
-  const total = current.reduce((n, s) => n + s.total, 0);
-  const done = current.reduce((n, s) => n + s.done, 0);
-  const seconds = Math.max(0, Math.round((now - mountedAt) / 1000));
+    const head = el("div", "flex items-baseline justify-between gap-3");
+    head.append(
+      el("p", "font-medium text-ink", firstRun ? "Welcome to AgentSessions" : "Reading your session history…"),
+      el("p", "shrink-0 tabular-nums text-muted", `${fmt(done)} of ${fmt(total)} logs · ${seconds}s`),
+    );
+    const parts: HTMLElement[] = [head];
+    if (firstRun) {
+      parts.push(
+        el(
+          "p",
+          "mt-1 text-body",
+          "Reading your coding agents' history on this machine for the first time. Nothing is uploaded.",
+        ),
+      );
+    }
 
+    const list = el("ul", "mt-3 space-y-2");
+    for (const s of current) {
+      const label = meta.labels[s.agent] || s.agent;
+      const color = meta.colors[s.agent] || "var(--viz-other)";
+      const pct = s.total ? Math.round((s.done / s.total) * 100) : 100;
+
+      const row = el("li", "grid grid-cols-[110px_minmax(0,1fr)_92px] items-center gap-3");
+      const name = el("span", "flex min-w-0 items-center gap-1.5 text-body-strong");
+      const dot = el("span", "inline-block h-2 w-2 shrink-0 rounded-full");
+      dot.style.background = color;
+      name.append(dot, el("span", "truncate", label));
+
+      const track = el("span", "h-1.5 overflow-hidden rounded-full bg-surface-strong");
+      track.setAttribute("role", "progressbar");
+      track.setAttribute("aria-label", `${label} logs read`);
+      track.setAttribute("aria-valuemin", "0");
+      track.setAttribute("aria-valuemax", String(s.total));
+      track.setAttribute("aria-valuenow", String(s.done));
+      const fill = el("span", "block h-full rounded-full");
+      fill.style.width = `${pct}%`;
+      fill.style.background = color;
+      track.append(fill);
+
+      row.append(
+        name,
+        track,
+        el("span", "text-right tabular-nums text-muted", s.running ? `${fmt(s.done)} / ${fmt(s.total)}` : "done"),
+      );
+      list.append(row);
+    }
+    parts.push(
+      list,
+      el(
+        "p",
+        "mt-3 text-muted",
+        "The first load reads every log once. While the app keeps running, later loads re-read only logs that changed, so they open much faster.",
+      ),
+    );
+    root.textContent = "";
+    parts.forEach((p) => root.append(p));
+    root.hidden = false;
+  }
+
+  function poll() {
+    // The page has loaded and replaced the loading screen.
+    if (!root || !root.isConnected) return;
+    fetch("/api/scan", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { scans: Scan[] } | null) => d && render(d.scans))
+      .catch(() => {})
+      .finally(() => setTimeout(poll, 500));
+  }
+  poll();
+}
+
+// "<" is escaped so nothing in the data can end the script element.
+const INLINE = `(${startScanPanel.toString()})(document.currentScript.previousElementSibling, ${JSON.stringify(
+  META,
+).replace(/</g, "\\u003c")});`;
+
+export function ScanProgress() {
+  const ref = useRef<HTMLElement>(null);
+  // True only for a fresh client render (navigation), where the script
+  // would never run and React warns about creating one.
+  const clientOnly = useHydrated();
+  useEffect(() => startScanPanel(ref.current, META), []);
   return (
-    <section
-      role="status"
-      aria-live="polite"
-      className="rounded-xl border border-hairline bg-surface px-4 py-3.5 text-[12.5px]"
-    >
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="font-medium text-ink">Reading your session history…</p>
-        <p className="shrink-0 tabular-nums text-muted">
-          {formatNumber(done)} of {formatNumber(total)} logs · {seconds}s
-        </p>
-      </div>
-      <ul className="mt-3 space-y-2">
-        {current.map((s) => {
-          const pct = s.total ? Math.round((s.done / s.total) * 100) : 100;
-          return (
-            <li key={s.agent} className="grid grid-cols-[110px_minmax(0,1fr)_92px] items-center gap-3">
-              <span className="flex min-w-0 items-center gap-1.5 text-body-strong">
-                <Swatch color={agentColor(s.agent)} className="h-2 w-2" />
-                <span className="truncate">{AGENTS[s.agent].label}</span>
-              </span>
-              <span
-                className="h-1.5 overflow-hidden rounded-full bg-surface-strong"
-                role="progressbar"
-                aria-label={`${AGENTS[s.agent].label} logs read`}
-                aria-valuemin={0}
-                aria-valuemax={s.total}
-                aria-valuenow={s.done}
-              >
-                <span
-                  className="block h-full rounded-full transition-[width] duration-300"
-                  style={{ width: `${pct}%`, background: agentColor(s.agent) }}
-                />
-              </span>
-              <span className="text-right tabular-nums text-muted">
-                {s.running ? `${formatNumber(s.done)} / ${formatNumber(s.total)}` : "done"}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="mt-3 text-muted">
-        The first load reads every log once. While the app keeps running, later loads re-read only logs that changed, so they open much faster.
-      </p>
-    </section>
+    <>
+      <section
+        ref={ref}
+        hidden
+        role="status"
+        aria-live="polite"
+        className="rounded-xl border border-hairline bg-surface px-4 py-3.5 text-[12.5px]"
+        // Filled in by the script, not by React.
+        suppressHydrationWarning
+        dangerouslySetInnerHTML={{ __html: "" }}
+      />
+      {!clientOnly && <script dangerouslySetInnerHTML={{ __html: INLINE }} />}
+    </>
   );
 }
